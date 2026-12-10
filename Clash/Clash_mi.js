@@ -1,7 +1,7 @@
 function main(config) {
 
   // ================================================================
-  // Clash Mi / Mihomo Perfect-Rules v1.7
+  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261211
   //
   // Architecture:
   //
@@ -829,7 +829,7 @@ function main(config) {
 
     if (composition.groups > 0) {
 
-      if (composition.actualNodes >= 5) {
+      if (composition.actualNodes >= 2) {
 
         return true;
 
@@ -1947,6 +1947,75 @@ function main(config) {
 
   ];
 
+
+  // ================================================================
+  // 31.5 Prune dangling references (patched by lili, 2026-12-11)
+  //
+  // Fix: preserved groups (e.g. 故障转移) could reference region
+  // groups that isAllNodesGroup() dropped when a region had few
+  // nodes (e.g. 日本节点 / 荷兰节点 with only 2 nodes), which made
+  // Mihomo reject the whole config on load. Filter every group's
+  // proxies to names that still exist, drop groups that become
+  // empty, and repeat until stable (dropping a group can orphan
+  // another group that referenced it). Rules pointing at a dropped
+  // group are dropped too, except the final MATCH.
+  // ================================================================
+
+  var builtinTargets2 = {
+    "DIRECT": true,
+    "REJECT": true,
+    "REJECT-DROP": true,
+    "PASS": true,
+    "COMPATIBLE": true,
+    "GLOBAL": true
+  };
+
+  var changed = true;
+  while (changed) {
+    changed = false;
+    var validNames = {};
+    config["proxies"].forEach(function (pr) {
+      if (pr && pr.name) validNames[pr.name] = true;
+    });
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && gr.name) validNames[gr.name] = true;
+    });
+    Object.keys(builtinTargets2).forEach(function (k) { validNames[k] = true; });
+
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && Array.isArray(gr.proxies)) {
+        var before = gr.proxies.length;
+        gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
+        if (gr.proxies.length !== before) changed = true;
+      }
+    });
+
+    var keptGroups = config["proxy-groups"].filter(function (gr) {
+      return gr && (!Array.isArray(gr.proxies) || gr.proxies.length > 0);
+    });
+    if (keptGroups.length !== config["proxy-groups"].length) {
+      config["proxy-groups"] = keptGroups;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(config["rules"])) {
+    var validGroupNames = {};
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && gr.name) validGroupNames[gr.name] = true;
+    });
+    Object.keys(builtinTargets2).forEach(function (k) { validGroupNames[k] = true; });
+    config["rules"] = config["rules"].filter(function (rule) {
+      if (typeof rule !== "string") return true;
+      var parts = rule.split(",");
+      // Target is parts[1] for MATCH, parts[2] for all other rule
+      // types (IP-CIDR / GEOIP rules carry a trailing ",no-resolve",
+      // so the last element is NOT the target).
+      var target = parts[0] === "MATCH" ? parts[1] : parts[2];
+      if (!target) return true;
+      return !!validGroupNames[target];
+    });
+  }
 
   // ================================================================
   // 32. Return generated config
