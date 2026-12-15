@@ -1,7 +1,7 @@
 function main(config) {
 
   // ================================================================
-  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261211
+  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261211 + smart-preview-20261215
   //
   // Architecture:
   //
@@ -26,6 +26,42 @@ function main(config) {
   //
   // ================================================================
 
+
+
+  // ================================================================
+  // Smart kernel toggle (preview, 2026-12-15)
+  //
+  // true  = auto groups become type: smart (vernesong mihomo only;
+  //         normal kernels will refuse to start)
+  // false = original url-test behaviour, safe on any kernel
+  // Flip this one line to roll back; nothing else needs changing.
+  // ================================================================
+
+  var USE_SMART = true;
+
+  function applyAutoSelection(group) {
+    group.url = "https://www.gstatic.com/generate_204";
+    group.timeout = 5000;
+    group.tolerance = 50;
+    group["max-failed-times"] = 3;
+    group["expected-status"] = 204;
+    if (USE_SMART) {
+      group.type = "smart";
+      group["uselightgbm"] = true;
+      // collectdata writes a training CSV (up to ~100MB upstream);
+      // leave it off on a phone.
+      group["collectdata"] = false;
+      delete group.interval;
+      delete group.lazy;
+    } else {
+      group.type = "url-test";
+      group.interval = 300;
+      group.lazy = true;
+      delete group["uselightgbm"];
+      delete group["collectdata"];
+    }
+    return group;
+  }
 
   // ================================================================
   // 1. Basic configuration
@@ -905,7 +941,7 @@ function main(config) {
 
 
   // ================================================================
-  // 17. Convert airport Auto-Select groups to URL-Test
+  // 17. Convert airport Auto-Select groups (smart / URL-Test)
   // ================================================================
 
   preservedGroups.forEach(function(group) {
@@ -924,33 +960,11 @@ function main(config) {
     }
 
 
-    group.type = "url-test";
-
-
     group.proxies =
       proxyNames.slice();
 
 
-    group.url =
-      "https://www.gstatic.com/generate_204";
-
-
-    group.interval = 300;
-
-
-    group.timeout = 5000;
-
-
-    group.tolerance = 50;
-
-
-    group.lazy = true;
-
-
-    group["max-failed-times"] = 3;
-
-
-    group["expected-status"] = 204;
+    applyAutoSelection(group);
 
 
     delete group["disable-udp"];
@@ -1471,7 +1485,7 @@ function main(config) {
 
 
   // ================================================================
-  // 25. Create region URL-Test groups
+  // 25. Create region auto groups (smart / URL-Test)
   // ================================================================
 
   var regionGroups = [];
@@ -1496,30 +1510,13 @@ function main(config) {
     }
 
 
-    var group = {
+    var group = applyAutoSelection({
 
       "name": region,
 
-      "type": "url-test",
+      "proxies": nodes
 
-      "proxies": nodes,
-
-      "url":
-        "https://www.gstatic.com/generate_204",
-
-      "interval": 300,
-
-      "timeout": 5000,
-
-      "tolerance": 50,
-
-      "lazy": true,
-
-      "max-failed-times": 3,
-
-      "expected-status": 204
-
-    };
+    });
 
 
     var icon =
