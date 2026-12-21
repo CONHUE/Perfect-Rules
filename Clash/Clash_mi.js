@@ -119,8 +119,6 @@ function main(config) {
 
     "enhanced-mode": "fake-ip",
 
-    "respect-rules": true,
-
     "fake-ip-range": "172.19.0.1/16",
 
     "fake-ip-filter": [
