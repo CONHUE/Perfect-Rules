@@ -42,7 +42,7 @@ function main(config) {
   function applyAutoSelection(group) {
     group.url = "https://www.gstatic.com/generate_204";
     group.timeout = 5000;
-    group.tolerance = 50;
+    group.tolerance = 120;
     group["max-failed-times"] = 3;
     group["expected-status"] = 204;
     if (USE_SMART) {
@@ -81,11 +81,11 @@ function main(config) {
 
   config["allow-lan"] = false;
 
-  config["find-process-mode"] = "always";
+  config["find-process-mode"] = "strict";
 
-  config["keep-alive-interval"] = 30;
+  config["keep-alive-interval"] = 60;
 
-  config["keep-alive-idle"] = 30;
+  config["keep-alive-idle"] = 120;
 
   config["disable-keep-alive"] = false;
 
