@@ -1610,6 +1610,15 @@ function main(config) {
   // 28. Service groups
   // ================================================================
 
+  var autoGroupName = null;
+  preservedGroups.forEach(function(g) {
+    if (!autoGroupName && isAutoSelectGroup(g.name)) autoGroupName = g.name;
+  });
+  if (!autoGroupName) {
+    autoGroupName = "自动选择";
+    preservedGroups.unshift(applyAutoSelection({ "name": autoGroupName, "proxies": proxyNames.slice() }));
+  }
+
   function createBusinessGroup(name) {
 
     var group = {
@@ -1619,7 +1628,7 @@ function main(config) {
       "type": "select",
 
       "proxies":
-        availableRegions.concat([
+        [autoGroupName].concat(availableRegions).concat([
 
           "国内直连"
 
