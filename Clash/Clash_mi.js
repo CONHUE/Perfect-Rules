@@ -1628,7 +1628,7 @@ function main(config) {
       "type": "select",
 
       "proxies":
-        [autoGroupName].concat(availableRegions).concat([
+        (["AI", "Netflix", "TikTok"].indexOf(name) >= 0 ? [] : [autoGroupName]).concat(availableRegions).concat([
 
           "国内直连"
 
