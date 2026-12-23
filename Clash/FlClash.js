@@ -1,7 +1,7 @@
-const main = (config) => {
+function main(config) {
 
   // ================================================================
-  // FlClash / Mihomo Perfect-Rules v1.0
+  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261211 + smart-preview-20261215
   //
   // Architecture:
   //
@@ -15,8 +15,53 @@ const main = (config) => {
   //          ↓
   //   Remote Rule Providers
   //
+  // JS:
+  //   Responsible for configuration architecture
+  //
+  // GitHub Rule Providers:
+  //   Responsible for actual routing rules
+  //
+  // Network Test:
+  //   Follow airport's default manual selector
+  //
   // ================================================================
 
+
+
+  // ================================================================
+  // Smart kernel toggle (preview, 2026-12-15)
+  //
+  // true  = auto groups become type: smart (vernesong mihomo only;
+  //         normal kernels will refuse to start)
+  // false = original url-test behaviour, safe on any kernel
+  // Flip this one line to roll back; nothing else needs changing.
+  // ================================================================
+
+  var USE_SMART = true;
+
+  function applyAutoSelection(group) {
+    group.url = "https://www.gstatic.com/generate_204";
+    group.timeout = 5000;
+    group.tolerance = 120;
+    group["max-failed-times"] = 3;
+    group["expected-status"] = 204;
+    if (USE_SMART) {
+      group.type = "smart";
+      group["uselightgbm"] = true;
+      // collectdata writes a training CSV (up to ~100MB upstream);
+      // leave it off on a phone.
+      group["collectdata"] = false;
+      delete group.interval;
+      delete group.lazy;
+    } else {
+      group.type = "url-test";
+      group.interval = 300;
+      group.lazy = true;
+      delete group["uselightgbm"];
+      delete group["collectdata"];
+    }
+    return group;
+  }
 
   // ================================================================
   // 1. Basic configuration
@@ -32,16 +77,15 @@ const main = (config) => {
 
   config["log-level"] = "error";
 
-  // Disable IPv6 to prevent IPv4 / IPv6 exit mismatch.
   config["ipv6"] = false;
 
   config["allow-lan"] = false;
 
-  config["find-process-mode"] = "always";
+  config["find-process-mode"] = "strict";
 
-  config["keep-alive-interval"] = 30;
+  config["keep-alive-interval"] = 60;
 
-  config["keep-alive-idle"] = 30;
+  config["keep-alive-idle"] = 120;
 
   config["disable-keep-alive"] = false;
 
@@ -51,8 +95,11 @@ const main = (config) => {
   // ================================================================
 
   config["profile"] = {
+
     "store-selected": true,
+
     "store-fake-ip": true
+
   };
 
 
@@ -75,6 +122,7 @@ const main = (config) => {
     "fake-ip-range": "172.19.0.1/16",
 
     "fake-ip-filter": [
+
       "+.lan",
       "+.local",
       "+.localhost",
@@ -98,50 +146,67 @@ const main = (config) => {
       "www.msftconnecttest.com",
 
       "www.msftncsi.com"
+
     ],
 
     "default-nameserver": [
+
       "223.5.5.5",
       "119.29.29.29"
+
     ],
 
     "nameserver": [
+
       "https://dns.alidns.com/dns-query",
       "https://doh.pub/dns-query"
+
     ],
 
     "nameserver-policy": {
 
       "geosite:cn": [
+
         "https://dns.alidns.com/dns-query",
         "https://doh.pub/dns-query"
+
       ],
 
       "geosite:private": [
+
         "https://dns.alidns.com/dns-query",
         "https://doh.pub/dns-query"
+
       ],
 
       "geolocation-!cn": [
+
         "https://cloudflare-dns.com/dns-query",
         "https://dns.google/dns-query"
+
       ]
 
     },
 
     "proxy-server-nameserver": [
+
       "https://dns.alidns.com/dns-query",
       "https://doh.pub/dns-query"
+
     ],
 
     "direct-nameserver": [
+
       "https://dns.alidns.com/dns-query",
       "https://doh.pub/dns-query"
+
     ],
 
     "fallback": [
+
       "https://cloudflare-dns.com/dns-query",
       "https://dns.google/dns-query"
+
     ],
 
     "fallback-filter": {
@@ -151,10 +216,13 @@ const main = (config) => {
       "geoip-code": "CN",
 
       "geosite": [
+
         "gfw"
+
       ],
 
       "domain": [
+
         "+.google.com",
         "+.googleapis.com",
         "+.googlevideo.com",
@@ -164,6 +232,7 @@ const main = (config) => {
         "+.chatgpt.com",
         "+.anthropic.com",
         "+.claude.ai"
+
       ]
 
     }
@@ -179,24 +248,28 @@ const main = (config) => {
 
     "enable": true,
 
-    "device": "FlClash",
+    "device": "Clash Mi",
 
-    "stack": "gvisor",
+    "stack": "mixed",
 
     "dns-hijack": [
+
       "0.0.0.0:53"
+
     ],
 
     "auto-route": true,
 
-    "auto-detect-interface": false,
+    "auto-detect-interface": true,
 
     "strict-route": true,
 
-    "mtu": 1280,
+    "mtu": 1400,
 
     "inet4-address": [
+
       "172.19.0.1/30"
+
     ],
 
     "auto-redirect": false,
@@ -223,31 +296,45 @@ const main = (config) => {
     "sniff": {
 
       "HTTP": {
+
         "ports": [
+
           80,
           "8080-8880"
+
         ]
+
       },
 
       "TLS": {
+
         "ports": [
+
           443,
           8443
+
         ]
+
       },
 
       "QUIC": {
+
         "ports": [
+
           443,
           8443
+
         ]
+
       }
 
     },
 
     "skip-domain": [
+
       "+.push.apple.com",
       "+.mijia.cloud"
+
     ]
 
   };
@@ -276,16 +363,19 @@ const main = (config) => {
   // 7. Original airport proxies
   // ================================================================
 
-  const originalProxies = Array.isArray(config["proxies"])
+  var originalProxies = Array.isArray(config["proxies"])
     ? config["proxies"]
     : [];
 
-  const proxyNames = [];
 
-  originalProxies.forEach((proxy) => {
+  var proxyNames = [];
+
+  originalProxies.forEach(function(proxy) {
 
     if (proxy && proxy.name) {
+
       proxyNames.push(proxy.name);
+
     }
 
   });
@@ -295,7 +385,7 @@ const main = (config) => {
   // 8. Original airport proxy groups
   // ================================================================
 
-  const originalGroups = Array.isArray(config["proxy-groups"])
+  var originalGroups = Array.isArray(config["proxy-groups"])
     ? config["proxy-groups"]
     : [];
 
@@ -304,11 +394,11 @@ const main = (config) => {
   // 9. Perfect-Rules icon CDN
   // ================================================================
 
-  const iconBaseURL =
+  var iconBaseURL =
     "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/icons/";
 
 
-  const groupIcons = {
+  var groupIcons = {
 
     "一键代理": "Proxy.png",
 
@@ -362,7 +452,9 @@ const main = (config) => {
   function getGroupIcon(name) {
 
     if (!groupIcons[name]) {
+
       return undefined;
+
     }
 
     return iconBaseURL + groupIcons[name];
@@ -374,7 +466,7 @@ const main = (config) => {
   // 10. Managed groups
   // ================================================================
 
-  const managedGroups = {
+  var managedGroups = {
 
     "一键代理": true,
 
@@ -429,7 +521,7 @@ const main = (config) => {
   // 11. Built-in targets
   // ================================================================
 
-  const builtinTargets = {
+  var builtinTargets = {
 
     "DIRECT": true,
 
@@ -453,57 +545,83 @@ const main = (config) => {
   function isBusinessGroupName(name) {
 
     if (!name) {
+
       return false;
+
     }
 
-    const text = String(name);
+    var text = String(name);
 
-    const patterns = [
+
+    var patterns = [
 
       /ai/i,
+
       /openai/i,
+
       /chatgpt/i,
+
       /claude/i,
+
       /gemini/i,
 
       /netflix/i,
+
       /disney/i,
+
       /disney\+/i,
 
       /youtube/i,
+
       /google/i,
+
       /github/i,
 
       /spotify/i,
+
       /steam/i,
+
       /tiktok/i,
+
       /telegram/i,
 
       /twitter/i,
+
       /x\.com/i,
+
       /facebook/i,
+
       /instagram/i,
 
       /流媒体/i,
+
       /媒体/i,
+
       /影音/i,
+
       /视频/i,
 
       /游戏/i,
+
       /游戏专用/i,
 
       /机场专用/i,
+
       /节点分流/i
 
     ];
 
-    for (let i = 0; i < patterns.length; i++) {
+
+    for (var i = 0; i < patterns.length; i++) {
 
       if (patterns[i].test(text)) {
+
         return true;
+
       }
 
     }
+
 
     return false;
 
@@ -517,8 +635,11 @@ const main = (config) => {
   function isAutoSelectGroup(name) {
 
     if (!name) {
+
       return false;
+
     }
+
 
     return (
 
@@ -542,8 +663,11 @@ const main = (config) => {
   function isFailoverGroup(name) {
 
     if (!name) {
+
       return false;
+
     }
+
 
     return (
 
@@ -565,8 +689,11 @@ const main = (config) => {
   function isAllNodeName(name) {
 
     if (!name) {
+
       return false;
+
     }
+
 
     return (
 
@@ -587,7 +714,7 @@ const main = (config) => {
 
   function getProxyComposition(group) {
 
-    const result = {
+    var result = {
 
       total: 0,
 
@@ -603,8 +730,11 @@ const main = (config) => {
 
 
     if (
+
       !group ||
+
       !Array.isArray(group.proxies)
+
     ) {
 
       return result;
@@ -612,17 +742,18 @@ const main = (config) => {
     }
 
 
-    result.total = group.proxies.length;
+    result.total =
+      group.proxies.length;
 
 
-    group.proxies.forEach((item) => {
+    group.proxies.forEach(function(item) {
 
       if (!item) {
+
         return;
+
       }
 
-
-      // Actual proxy node
 
       if (proxyNames.indexOf(item) !== -1) {
 
@@ -633,8 +764,6 @@ const main = (config) => {
       }
 
 
-      // Built-in target
-
       if (builtinTargets[item]) {
 
         result.builtin++;
@@ -644,18 +773,18 @@ const main = (config) => {
       }
 
 
-      // Another proxy group
+      var referencedGroup =
+        originalGroups.some(function(g) {
 
-      const referencedGroup = originalGroups.some((g) => {
+          return (
 
-        return (
+            g &&
 
-          g &&
-          g.name === item
+            g.name === item
 
-        );
+          );
 
-      });
+        });
 
 
       if (referencedGroup) {
@@ -680,60 +809,66 @@ const main = (config) => {
   function isAllNodesGroup(group) {
 
     if (!group || !group.name) {
+
       return false;
+
     }
 
-    const name = String(group.name);
 
+    var name =
+      String(group.name);
 
-    // Explicit all-node name
 
     if (isAllNodeName(name)) {
+
       return true;
+
     }
 
-
-    // Business groups are never treated as all-node groups
 
     if (isBusinessGroupName(name)) {
+
       return false;
+
     }
 
 
-    const composition =
+    var composition =
       getProxyComposition(group);
 
 
     if (composition.total === 0) {
+
       return false;
+
     }
 
-
-    // At least two actual nodes
 
     if (composition.actualNodes < 2) {
+
       return false;
+
     }
 
 
-    // Actual nodes must represent a meaningful portion
-
-    const ratio =
+    var ratio =
       composition.actualNodes /
       composition.total;
 
 
     if (ratio < 0.3) {
+
       return false;
+
     }
 
 
-    // Groups containing other groups
-
     if (composition.groups > 0) {
 
-      if (composition.actualNodes >= 5) {
+      if (composition.actualNodes >= 2) {
+
         return true;
+
       }
 
       return false;
@@ -748,24 +883,34 @@ const main = (config) => {
 
   // ================================================================
   // 16. Preserve airport basic groups
+  //
+  // IMPORTANT:
+  //
+  // v1.5.1 fixed the problem where "九云" disappeared.
+  //
+  // Never force hidden=true.
   // ================================================================
 
-  const preservedGroups = [];
+  var preservedGroups = [];
 
 
-  originalGroups.forEach((group) => {
+  originalGroups.forEach(function(group) {
 
     if (!group || !group.name) {
+
       return;
+
     }
 
 
     if (managedGroups[group.name]) {
+
       return;
+
     }
 
 
-    const isBasic =
+    var isBasic =
 
       isAutoSelectGroup(group.name) ||
 
@@ -775,11 +920,13 @@ const main = (config) => {
 
 
     if (!isBasic) {
+
       return;
+
     }
 
 
-    const copied =
+    var copied =
       JSON.parse(JSON.stringify(group));
 
 
@@ -794,40 +941,30 @@ const main = (config) => {
 
 
   // ================================================================
-  // 17. Convert airport Auto-Select groups to URL-Test
+  // 17. Convert airport Auto-Select groups (smart / URL-Test)
   // ================================================================
 
-  preservedGroups.forEach((group) => {
+  preservedGroups.forEach(function(group) {
 
     if (!group || !group.name) {
+
       return;
+
     }
 
 
     if (!isAutoSelectGroup(group.name)) {
+
       return;
+
     }
 
-
-    group.type = "url-test";
 
     group.proxies =
       proxyNames.slice();
 
-    group.url =
-      "https://www.gstatic.com/generate_204";
 
-    group.interval = 300;
-
-    group.timeout = 5000;
-
-    group.tolerance = 50;
-
-    group.lazy = true;
-
-    group["max-failed-times"] = 3;
-
-    group["expected-status"] = 204;
+    applyAutoSelection(group);
 
 
     delete group["disable-udp"];
@@ -838,36 +975,162 @@ const main = (config) => {
 
 
   // ================================================================
-  // 18. Remove managed groups from preserved groups
+  // 18. Find airport default manual selector
+  //
+  // Purpose:
+  //
+  //   Network Test
+  //       ↓
+  //   Airport Default Selector
+  //       ↓
+  //   User-selected node
+  //
+  // Example:
+  //
+  //   网络检测
+  //       ↓
+  //      九云
+  //       ↓
+  //      台湾节点
+  //
+  // Do NOT hardcode "九云".
   // ================================================================
 
-  const finalPreservedGroups = [];
+  function findDefaultAirportGroup() {
+
+    var candidates = [];
 
 
-  preservedGroups.forEach((group) => {
+    originalGroups.forEach(function(group) {
 
-    if (
+      if (!group || !group.name) {
 
-      group &&
+        return;
 
-      group.name &&
+      }
 
-      !managedGroups[group.name]
 
-    ) {
+      var name =
+        String(group.name);
 
-      finalPreservedGroups.push(group);
+
+      // Ignore groups managed by Perfect-Rules.
+
+      if (managedGroups[name]) {
+
+        return;
+
+      }
+
+
+      // Ignore automatic groups.
+
+      if (isAutoSelectGroup(name)) {
+
+        return;
+
+      }
+
+
+      // Ignore failover groups.
+
+      if (isFailoverGroup(name)) {
+
+        return;
+
+      }
+
+
+      // Ignore obvious business groups.
+
+      if (isBusinessGroupName(name)) {
+
+        return;
+
+      }
+
+
+      if (group.type !== "select") {
+
+        return;
+
+      }
+
+
+      var composition =
+        getProxyComposition(group);
+
+
+      if (composition.actualNodes < 2) {
+
+        return;
+
+      }
+
+
+      candidates.push({
+
+        group: group,
+
+        score: 0,
+
+        index: candidates.length
+
+      });
+
+    });
+
+
+    // --------------------------------------------------------------
+    // Prefer an all-node manual selector.
+    //
+    // This matches common airport structures such as:
+    //
+    //   九云
+    //   节点
+    //   全部节点
+    //
+    // where the group directly contains many actual proxy nodes.
+    // --------------------------------------------------------------
+
+    for (var i = 0; i < candidates.length; i++) {
+
+      if (isAllNodesGroup(candidates[i].group)) {
+
+        return candidates[i].group.name;
+
+      }
 
     }
 
-  });
+
+    // --------------------------------------------------------------
+    // Fallback:
+    //
+    // Use the first suitable manual select group.
+    // --------------------------------------------------------------
+
+    if (candidates.length > 0) {
+
+      return candidates[0].group.name;
+
+    }
+
+
+    return null;
+
+  }
+
+
+  var defaultAirportGroup =
+    findDefaultAirportGroup();
 
 
   // ================================================================
   // 19. Remote Rule Provider base URL
   // ================================================================
 
-  const ruleBaseURL =
+  var ruleBaseURL =
     "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/";
 
 
@@ -898,6 +1161,11 @@ const main = (config) => {
 
   // ================================================================
   // 21. Remote Rule Providers
+  //
+  // GitHub repository:
+  //
+  // n0de-sudo/Perfect-Rules
+  //
   // ================================================================
 
   config["rule-providers"] = {
@@ -945,14 +1213,18 @@ const main = (config) => {
   // 22. Region detection
   // ================================================================
 
-  const regionPatterns = {
+  var regionPatterns = {
 
     "香港": [
 
       /香港/i,
+
       /\bHK\b/i,
+
       /HKG/i,
+
       /Hong\s*Kong/i,
+
       /HongKong/i
 
     ],
@@ -961,12 +1233,19 @@ const main = (config) => {
     "台湾": [
 
       /台湾/i,
+
       /台灣/i,
+
       /\bTW\b/i,
+
       /TPE/i,
+
       /KHH/i,
+
       /TSA/i,
+
       /Taiwan/i,
+
       /Taipei/i
 
     ],
@@ -975,14 +1254,23 @@ const main = (config) => {
     "日本": [
 
       /日本/i,
+
       /\bJP\b/i,
+
       /NRT/i,
+
       /HND/i,
+
       /KIX/i,
+
       /CTS/i,
+
       /FUK/i,
+
       /Japan/i,
+
       /Tokyo/i,
+
       /Osaka/i
 
     ],
@@ -991,9 +1279,13 @@ const main = (config) => {
     "新加坡": [
 
       /新加坡/i,
+
       /\bSG\b/i,
+
       /SIN/i,
+
       /XSP/i,
+
       /Singapore/i
 
     ],
@@ -1002,12 +1294,19 @@ const main = (config) => {
     "韩国": [
 
       /韩国/i,
+
       /韓國/i,
+
       /\bKR\b/i,
+
       /ICN/i,
+
       /GMP/i,
+
       /PUS/i,
+
       /Korea/i,
+
       /Seoul/i
 
     ],
@@ -1016,16 +1315,27 @@ const main = (config) => {
     "美国": [
 
       /美国/i,
+
       /\bUS\b/i,
+
       /\bUSA\b/i,
+
       /LAX/i,
+
       /SFO/i,
+
       /JFK/i,
+
       /SJC/i,
+
       /United\s*States/i,
+
       /America/i,
+
       /Los\s*Angeles/i,
+
       /San\s*Jose/i,
+
       /New\s*York/i
 
     ],
@@ -1034,9 +1344,13 @@ const main = (config) => {
     "加拿大": [
 
       /加拿大/i,
+
       /Canada/i,
+
       /Toronto/i,
+
       /Vancouver/i,
+
       /Montreal/i
 
     ],
@@ -1045,10 +1359,15 @@ const main = (config) => {
     "英国": [
 
       /英国/i,
+
       /UK/i,
+
       /United\s*Kingdom/i,
+
       /England/i,
+
       /London/i,
+
       /Manchester/i
 
     ]
@@ -1058,26 +1377,25 @@ const main = (config) => {
 
   function detectRegion(proxyName) {
 
-    for (const region in regionPatterns) {
+    for (var region in regionPatterns) {
 
-      if (
-        !Object.prototype.hasOwnProperty.call(
-          regionPatterns,
-          region
-        )
-      ) {
+      if (!regionPatterns.hasOwnProperty(region)) {
+
         continue;
+
       }
 
 
-      const patterns =
+      var patterns =
         regionPatterns[region];
 
 
-      for (let i = 0; i < patterns.length; i++) {
+      for (var i = 0; i < patterns.length; i++) {
 
         if (patterns[i].test(proxyName)) {
+
           return region;
+
         }
 
       }
@@ -1094,7 +1412,7 @@ const main = (config) => {
   // 23. Build region node lists
   // ================================================================
 
-  const regionNodes = {
+  var regionNodes = {
 
     "香港": [],
 
@@ -1117,19 +1435,23 @@ const main = (config) => {
   };
 
 
-  originalProxies.forEach((proxy) => {
+  originalProxies.forEach(function(proxy) {
 
     if (!proxy || !proxy.name) {
+
       return;
+
     }
 
 
-    const region =
+    var region =
       detectRegion(String(proxy.name));
 
 
     regionNodes[region].push(
+
       proxy.name
+
     );
 
   });
@@ -1139,7 +1461,7 @@ const main = (config) => {
   // 24. Region order
   // ================================================================
 
-  const regionOrder = [
+  var regionOrder = [
 
     "香港",
 
@@ -1163,58 +1485,48 @@ const main = (config) => {
 
 
   // ================================================================
-  // 25. Create region URL-Test groups
+  // 25. Create region auto groups (smart / URL-Test)
   // ================================================================
 
-  const regionGroups = [];
+  var regionGroups = [];
 
 
-  regionOrder.forEach((region) => {
+  regionOrder.forEach(function(region) {
 
-    const nodes =
+    var nodes =
       regionNodes[region];
 
 
     if (
+
       !nodes ||
+
       nodes.length === 0
+
     ) {
+
       return;
+
     }
 
 
-    const group = {
+    var group = applyAutoSelection({
 
       "name": region,
 
-      "type": "url-test",
+      "proxies": nodes
 
-      "proxies": nodes,
-
-      "url":
-        "https://www.gstatic.com/generate_204",
-
-      "interval": 300,
-
-      "timeout": 5000,
-
-      "tolerance": 50,
-
-      "lazy": true,
-
-      "max-failed-times": 3,
-
-      "expected-status": 204
-
-    };
+    });
 
 
-    const icon =
+    var icon =
       getGroupIcon(region);
 
 
     if (icon) {
+
       group["icon"] = icon;
+
     }
 
 
@@ -1223,8 +1535,8 @@ const main = (config) => {
   });
 
 
-  const availableRegions =
-    regionGroups.map((group) => {
+  var availableRegions =
+    regionGroups.map(function(group) {
 
       return group.name;
 
@@ -1235,20 +1547,22 @@ const main = (config) => {
   // 26. Domestic Direct
   // ================================================================
 
-  const domesticDirectGroup = {
+  var domesticDirectGroup = {
 
     "name": "国内直连",
 
     "type": "select",
 
     "proxies": [
+
       "DIRECT"
+
     ]
 
   };
 
 
-  const domesticIcon =
+  var domesticIcon =
     getGroupIcon("国内直连");
 
 
@@ -1264,7 +1578,7 @@ const main = (config) => {
   // 27. One-click Proxy
   // ================================================================
 
-  const mainSelector = {
+  var mainSelector = {
 
     "name": "一键代理",
 
@@ -1272,13 +1586,15 @@ const main = (config) => {
 
     "proxies":
       availableRegions.concat([
+
         "国内直连"
+
       ])
 
   };
 
 
-  const mainIcon =
+  var mainIcon =
     getGroupIcon("一键代理");
 
 
@@ -1296,7 +1612,7 @@ const main = (config) => {
 
   function createBusinessGroup(name) {
 
-    const group = {
+    var group = {
 
       "name": name,
 
@@ -1304,18 +1620,22 @@ const main = (config) => {
 
       "proxies":
         availableRegions.concat([
+
           "国内直连"
+
         ])
 
     };
 
 
-    const icon =
+    var icon =
       getGroupIcon(name);
 
 
     if (icon) {
+
       group["icon"] = icon;
+
     }
 
 
@@ -1324,7 +1644,7 @@ const main = (config) => {
   }
 
 
-  const businessGroups = [
+  var businessGroups = [
 
     { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
 
@@ -1348,33 +1668,113 @@ const main = (config) => {
 
     createBusinessGroup("Apple"),
 
-    createBusinessGroup("Microsoft"),
-
-    createBusinessGroup("网络检测")
+    createBusinessGroup("Microsoft")
 
   ];
 
 
   // ================================================================
-  // 29. Final proxy-group architecture
+  // 29. Network Test
   //
-  //   Airport basic groups
-  //          ↓
-  //   Perfect-Rules service groups
-  //          ↓
-  //   Perfect-Rules region groups
-  //          ↓
-  //   Domestic Direct
-  //          ↓
-  //   One-click Proxy
+  // IMPORTANT:
+  //
+  // Network Test follows the airport's default manual selector.
+  //
+  // Example:
+  //
+  //   九云
+  //      ↓
+  //   台湾节点
+  //
+  // Network Test:
+  //
+  //   网络检测
+  //      ↓
+  //     九云
+  //      ↓
+  //   台湾节点
+  //
+  // Therefore the network diagnostic websites will test the same
+  // outbound proxy selected by the user in the airport's default
+  // manual selector.
+  //
+  // ================================================================
+
+  var networkTestGroup = {
+
+    "name": "网络检测",
+
+    "type": "select",
+
+    "proxies": []
+
+  };
+
+
+  if (defaultAirportGroup) {
+
+    networkTestGroup["proxies"] = [
+
+      defaultAirportGroup
+
+    ];
+
+  } else {
+
+    // Fallback:
+    //
+    // If no suitable airport manual selector can be detected,
+    // follow the Perfect-Rules main selector instead.
+
+    networkTestGroup["proxies"] = [
+
+      "一键代理"
+
+    ];
+
+  }
+
+
+  var networkTestIcon =
+    getGroupIcon("网络检测");
+
+
+  if (networkTestIcon) {
+
+    networkTestGroup["icon"] =
+      networkTestIcon;
+
+  }
+
+
+  // ================================================================
+  // 30. Final proxy-group list
+  //
+  // IMPORTANT:
+  //
+  // Airport groups are preserved.
+  //
+  // Example:
+  //
+  //   九云
+  //
+  // remains visible.
+  //
+  // Network Test follows the airport default selector.
   //
   // ================================================================
 
   config["proxy-groups"] =
 
-    finalPreservedGroups
+    preservedGroups
 
       .concat(businessGroups)
+
+      .concat([
+
+        networkTestGroup
+
+      ])
 
       .concat(regionGroups)
 
@@ -1388,9 +1788,11 @@ const main = (config) => {
 
 
   // ================================================================
-  // 30. Routing rules
+  // 31. Routing rules
   //
-  // Rule Provider order:
+  // IMPORTANT:
+  //
+  // Rule Providers are deliberately ordered:
   //
   // NetworkTest
   // AI
@@ -1404,8 +1806,7 @@ const main = (config) => {
   // TikTok
   // Apple
   // Microsoft
-  // Private
-  // China
+  // CN / Private
   // MATCH
   //
   // YouTube MUST be before Google.
@@ -1453,6 +1854,8 @@ const main = (config) => {
 
     // --------------------------------------------------------------
     // YouTube
+    //
+    // MUST be before Google.
     // --------------------------------------------------------------
 
     "RULE-SET,YouTube,YouTube",
@@ -1549,9 +1952,78 @@ const main = (config) => {
 
 
   // ================================================================
-  // 31. Return generated config
+  // 31.5 Prune dangling references (patched by lili, 2026-12-11)
+  //
+  // Fix: preserved groups (e.g. 故障转移) could reference region
+  // groups that isAllNodesGroup() dropped when a region had few
+  // nodes (e.g. 日本节点 / 荷兰节点 with only 2 nodes), which made
+  // Mihomo reject the whole config on load. Filter every group's
+  // proxies to names that still exist, drop groups that become
+  // empty, and repeat until stable (dropping a group can orphan
+  // another group that referenced it). Rules pointing at a dropped
+  // group are dropped too, except the final MATCH.
+  // ================================================================
+
+  var builtinTargets2 = {
+    "DIRECT": true,
+    "REJECT": true,
+    "REJECT-DROP": true,
+    "PASS": true,
+    "COMPATIBLE": true,
+    "GLOBAL": true
+  };
+
+  var changed = true;
+  while (changed) {
+    changed = false;
+    var validNames = {};
+    config["proxies"].forEach(function (pr) {
+      if (pr && pr.name) validNames[pr.name] = true;
+    });
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && gr.name) validNames[gr.name] = true;
+    });
+    Object.keys(builtinTargets2).forEach(function (k) { validNames[k] = true; });
+
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && Array.isArray(gr.proxies)) {
+        var before = gr.proxies.length;
+        gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
+        if (gr.proxies.length !== before) changed = true;
+      }
+    });
+
+    var keptGroups = config["proxy-groups"].filter(function (gr) {
+      return gr && (!Array.isArray(gr.proxies) || gr.proxies.length > 0);
+    });
+    if (keptGroups.length !== config["proxy-groups"].length) {
+      config["proxy-groups"] = keptGroups;
+      changed = true;
+    }
+  }
+
+  if (Array.isArray(config["rules"])) {
+    var validGroupNames = {};
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && gr.name) validGroupNames[gr.name] = true;
+    });
+    Object.keys(builtinTargets2).forEach(function (k) { validGroupNames[k] = true; });
+    config["rules"] = config["rules"].filter(function (rule) {
+      if (typeof rule !== "string") return true;
+      var parts = rule.split(",");
+      // Target is parts[1] for MATCH, parts[2] for all other rule
+      // types (IP-CIDR / GEOIP rules carry a trailing ",no-resolve",
+      // so the last element is NOT the target).
+      var target = parts[0] === "MATCH" ? parts[1] : parts[2];
+      if (!target) return true;
+      return !!validGroupNames[target];
+    });
+  }
+
+  // ================================================================
+  // 32. Return generated config
   // ================================================================
 
   return config;
 
-};
+}
