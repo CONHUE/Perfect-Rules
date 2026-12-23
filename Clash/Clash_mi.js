@@ -1843,6 +1843,10 @@ function main(config) {
     // AI
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,muse.ai,日本",
+
+    "DOMAIN-SUFFIX,meta.ai,日本",
+
     "RULE-SET,AI,AI",
 
 
