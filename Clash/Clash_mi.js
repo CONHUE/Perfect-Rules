@@ -250,7 +250,7 @@ function main(config) {
 
     "device": "Clash Mi",
 
-    "stack": "gvisor",
+    "stack": "mixed",
 
     "dns-hijack": [
 
@@ -260,11 +260,11 @@ function main(config) {
 
     "auto-route": true,
 
-    "auto-detect-interface": false,
+    "auto-detect-interface": true,
 
     "strict-route": true,
 
-    "mtu": 1280,
+    "mtu": 1400,
 
     "inet4-address": [
 
