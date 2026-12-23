@@ -1646,6 +1646,8 @@ function main(config) {
 
   var businessGroups = [
 
+    { "name": "Muse", "type": "select", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
+
     createBusinessGroup("AI"),
 
     createBusinessGroup("YouTube"),
@@ -1843,9 +1845,9 @@ function main(config) {
     // AI
     // --------------------------------------------------------------
 
-    "DOMAIN-SUFFIX,muse.ai,日本",
+    "DOMAIN-SUFFIX,muse.ai,Muse",
 
-    "DOMAIN-SUFFIX,meta.ai,日本",
+    "DOMAIN-SUFFIX,meta.ai,Muse",
 
     "RULE-SET,AI,AI",
 
