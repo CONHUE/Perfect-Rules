@@ -1326,7 +1326,7 @@ const main = (config) => {
 
   const businessGroups = [
 
-    { "name": "Muse", "type": "select", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
+    { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
 
     createBusinessGroup("AI"),
 
