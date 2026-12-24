@@ -1695,6 +1695,16 @@ function main(config) {
 
   if (mediaIcon) mediaGroup["icon"] = mediaIcon;
 
+  // 一键代理 (MATCH fallback) also defaults to the near pool:
+  // 2026-12-25 log showed remaining dial timeouts all on the
+  // all-node auto pool (carrier-named nodes), while YouTube on
+  // the near pool (HK nodes) had none.
+  mainSelector.proxies =
+    [nearGroupName]
+      .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
+      .concat(availableRegions)
+      .concat(["国内直连"]);
+
   function createBusinessGroup(name, defaultFirst) {
 
     var first = defaultFirst || autoGroupName;
