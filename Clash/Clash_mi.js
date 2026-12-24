@@ -1852,6 +1852,13 @@ function main(config) {
 
     "DOMAIN-SUFFIX,conhue.ccwu.cc,DIRECT",
 
+    // Site media CDN direct playback (2026-12-25): explicit proxy
+    // rules instead of MATCH, so twimg/redgifs always take the
+    // auto group and show up named in the connection log.
+    "DOMAIN-SUFFIX,twimg.com,一键代理",
+
+    "DOMAIN-SUFFIX,redgifs.com,一键代理",
+
 
     // --------------------------------------------------------------
     // Ads / tracking (added 2026-12-25 at fan's request)
