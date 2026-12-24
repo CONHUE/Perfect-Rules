@@ -1619,6 +1619,8 @@ function main(config) {
     preservedGroups.unshift(applyAutoSelection({ "name": autoGroupName, "proxies": proxyNames.slice() }));
   }
 
+  mainSelector.proxies = [autoGroupName].concat(mainSelector.proxies);
+
   function createBusinessGroup(name) {
 
     var group = {
