@@ -1868,6 +1868,10 @@ function main(config) {
 
     "DOMAIN-SUFFIX,meta.ai,Muse",
 
+    // Muse backend VM domain: seen in log falling into RuleSet(AI)
+    // with a dial timeout; keep it on the fixed near-region Muse group.
+    "DOMAIN-SUFFIX,metaaivm.com,Muse",
+
     "DOMAIN,gemini.google.com,AI",
 
     "DOMAIN-SUFFIX,openai.com,AI",
