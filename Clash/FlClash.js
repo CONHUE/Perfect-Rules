@@ -89,6 +89,21 @@ function main(config) {
 
   config["disable-keep-alive"] = false;
 
+  // GeoData: business RULE-SETs are single GEOSITE lines (youtube.yaml =
+  // "GEOSITE,youtube" etc.), so without geosite.dat they silently never
+  // match and everything falls through to MATCH. Point geox-url at the
+  // jsdelivr mirror (same CDN as rule providers) and auto-update daily.
+  // Added 2026-12-24 after YouTube traffic was seen on the MATCH group.
+  config["geo-auto-update"] = true;
+
+  config["geo-update-interval"] = 24;
+
+  config["geox-url"] = {
+    "geoip": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat",
+    "geosite": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat",
+    "mmdb": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb"
+  };
+
 
   // ================================================================
   // 2. Profile
@@ -1853,6 +1868,16 @@ function main(config) {
 
     "DOMAIN-SUFFIX,meta.ai,Muse",
 
+    "DOMAIN,gemini.google.com,AI",
+
+    "DOMAIN-SUFFIX,openai.com,AI",
+
+    "DOMAIN-SUFFIX,chatgpt.com,AI",
+
+    "DOMAIN-SUFFIX,anthropic.com,AI",
+
+    "DOMAIN-SUFFIX,claude.ai,AI",
+
     "RULE-SET,AI,AI",
 
 
@@ -1862,12 +1887,32 @@ function main(config) {
     // MUST be before Google.
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,youtube.com,YouTube",
+
+    "DOMAIN-SUFFIX,googlevideo.com,YouTube",
+
+    "DOMAIN-SUFFIX,ytimg.com,YouTube",
+
+    "DOMAIN-SUFFIX,youtu.be,YouTube",
+
+    "DOMAIN-SUFFIX,youtube-nocookie.com,YouTube",
+
+    "DOMAIN-SUFFIX,ggpht.com,YouTube",
+
     "RULE-SET,YouTube,YouTube",
 
 
     // --------------------------------------------------------------
     // Google
     // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,google.com,Google",
+
+    "DOMAIN-SUFFIX,googleapis.com,Google",
+
+    "DOMAIN-SUFFIX,gstatic.com,Google",
+
+    "DOMAIN-SUFFIX,googleusercontent.com,Google",
 
     "RULE-SET,Google,Google",
 
@@ -1876,12 +1921,26 @@ function main(config) {
     // GitHub
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,github.com,GitHub",
+
+    "DOMAIN-SUFFIX,githubusercontent.com,GitHub",
+
+    "DOMAIN-SUFFIX,githubassets.com,GitHub",
+
     "RULE-SET,GitHub,GitHub",
 
 
     // --------------------------------------------------------------
     // Netflix
     // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,netflix.com,Netflix",
+
+    "DOMAIN-SUFFIX,nflxvideo.net,Netflix",
+
+    "DOMAIN-SUFFIX,nflximg.net,Netflix",
+
+    "DOMAIN-SUFFIX,nflxext.com,Netflix",
 
     "RULE-SET,Netflix,Netflix",
 
@@ -1890,12 +1949,24 @@ function main(config) {
     // Spotify
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,spotify.com,Spotify",
+
+    "DOMAIN-SUFFIX,scdn.co,Spotify",
+
+    "DOMAIN-SUFFIX,spotifycdn.com,Spotify",
+
     "RULE-SET,Spotify,Spotify",
 
 
     // --------------------------------------------------------------
     // Steam
     // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,steampowered.com,Steam",
+
+    "DOMAIN-SUFFIX,steamcommunity.com,Steam",
+
+    "DOMAIN-SUFFIX,steamstatic.com,Steam",
 
     "RULE-SET,Steam,Steam",
 
@@ -1904,12 +1975,24 @@ function main(config) {
     // Telegram
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,telegram.org,Telegram",
+
+    "DOMAIN-SUFFIX,t.me,Telegram",
+
+    "DOMAIN-SUFFIX,telegram.me,Telegram",
+
     "RULE-SET,Telegram,Telegram",
 
 
     // --------------------------------------------------------------
     // TikTok
     // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,tiktok.com,TikTok",
+
+    "DOMAIN-SUFFIX,tiktokcdn.com,TikTok",
+
+    "DOMAIN-SUFFIX,tiktokv.com,TikTok",
 
     "RULE-SET,TikTok,TikTok",
 
@@ -1918,12 +2001,26 @@ function main(config) {
     // Apple
     // --------------------------------------------------------------
 
+    "DOMAIN-SUFFIX,apple.com,Apple",
+
+    "DOMAIN-SUFFIX,icloud.com,Apple",
+
+    "DOMAIN-SUFFIX,mzstatic.com,Apple",
+
     "RULE-SET,Apple,Apple",
 
 
     // --------------------------------------------------------------
     // Microsoft
     // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,microsoft.com,Microsoft",
+
+    "DOMAIN-SUFFIX,microsoftonline.com,Microsoft",
+
+    "DOMAIN-SUFFIX,office.com,Microsoft",
+
+    "DOMAIN-SUFFIX,live.com,Microsoft",
 
     "RULE-SET,Microsoft,Microsoft",
 
