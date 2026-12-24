@@ -1722,28 +1722,12 @@ function main(config) {
   };
 
 
-  if (defaultAirportGroup) {
+  // 流量默认走自动后，网络检测跟一键代理，测的才是实际出口
+  networkTestGroup["proxies"] = [
 
-    networkTestGroup["proxies"] = [
+    "一键代理"
 
-      defaultAirportGroup
-
-    ];
-
-  } else {
-
-    // Fallback:
-    //
-    // If no suitable airport manual selector can be detected,
-    // follow the Perfect-Rules main selector instead.
-
-    networkTestGroup["proxies"] = [
-
-      "一键代理"
-
-    ];
-
-  }
+  ];
 
 
   var networkTestIcon =
