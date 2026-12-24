@@ -1854,6 +1854,27 @@ function main(config) {
 
 
     // --------------------------------------------------------------
+    // Ads / tracking (added 2026-12-25 at fan's request)
+    //
+    // GEOSITE category-ads-all covers banner/tracker domains
+    // (doubleclick, googlesyndication, ...). It cannot block
+    // YouTube in-stream ads: those share googlevideo.com with the
+    // content itself. Explicit suffixes below keep the worst
+    // offenders blocked even if geosite data fails to load.
+    // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,doubleclick.net,REJECT",
+
+    "DOMAIN-SUFFIX,googlesyndication.com,REJECT",
+
+    "DOMAIN-SUFFIX,googleadservices.com,REJECT",
+
+    "DOMAIN,adservice.google.com,REJECT",
+
+    "GEOSITE,category-ads-all,REJECT",
+
+
+    // --------------------------------------------------------------
     // Network Test
     // --------------------------------------------------------------
 
