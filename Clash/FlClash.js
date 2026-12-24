@@ -1830,6 +1830,15 @@ function main(config) {
 
 
     // --------------------------------------------------------------
+    // Own domain (Cloudflare): site/API/tgproxy/WebDAV direct to CF edge;
+    // media CDNs (twimg/redgifs) are not under this suffix and still
+    // fall through to MATCH proxy. Added 2026-12-24.
+    // --------------------------------------------------------------
+
+    "DOMAIN-SUFFIX,conhue.ccwu.cc,DIRECT",
+
+
+    // --------------------------------------------------------------
     // Network Test
     // --------------------------------------------------------------
 
