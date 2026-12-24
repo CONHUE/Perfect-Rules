@@ -459,7 +459,11 @@ function main(config) {
 
     "英国": "Other.png",
 
-    "其他地区": "Other.png"
+    "其他地区": "Other.png",
+
+    "近区自动": "Proxy.png",
+
+    "媒体": "Other.png"
 
   };
 
@@ -527,7 +531,11 @@ function main(config) {
 
     "英国": true,
 
-    "其他地区": true
+    "其他地区": true,
+
+    "近区自动": true,
+
+    "媒体": true
 
   };
 
@@ -1636,7 +1644,60 @@ function main(config) {
 
   mainSelector.proxies = [autoGroupName].concat(mainSelector.proxies);
 
-  function createBusinessGroup(name) {
+  // --------------------------------------------------------------
+  // Near-region pool (2026-12-25, from fan's connection logs):
+  // dial timeouts clustered on the all-node auto pool picking far
+  // or dead nodes; successful YouTube/media connections were SG /
+  // JP / 优选IP nodes. 近区自动 = HK/TW/JP/SG/KR nodes plus 优选IP
+  // entry nodes (exit region not in the name, but empirically the
+  // node that carried twimg). YouTube and the media group default
+  // to this smaller pool; the all-node auto group stays as the
+  // second option for manual fallback.
+  // --------------------------------------------------------------
+
+  var nearNodes = [];
+
+  ["香港", "台湾", "日本", "新加坡", "韩国"].forEach(function (region) {
+    (regionNodes[region] || []).forEach(function (node) {
+      if (nearNodes.indexOf(node) < 0) nearNodes.push(node);
+    });
+  });
+
+  (regionNodes["其他地区"] || []).forEach(function (node) {
+    if (/优选\s*IP/i.test(node) && nearNodes.indexOf(node) < 0) nearNodes.push(node);
+  });
+
+  var nearGroupName = nearNodes.length > 0 ? "近区自动" : autoGroupName;
+
+  var nearGroup = null;
+
+  if (nearNodes.length > 0) {
+    nearGroup = applyAutoSelection({ "name": "近区自动", "proxies": nearNodes });
+    var nearIcon = getGroupIcon("近区自动");
+    if (nearIcon) nearGroup["icon"] = nearIcon;
+  }
+
+  var mediaGroup = {
+
+    "name": "媒体",
+
+    "type": "select",
+
+    "proxies":
+      [nearGroupName]
+        .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
+        .concat(availableRegions)
+        .concat(["国内直连"])
+
+  };
+
+  var mediaIcon = getGroupIcon("媒体");
+
+  if (mediaIcon) mediaGroup["icon"] = mediaIcon;
+
+  function createBusinessGroup(name, defaultFirst) {
+
+    var first = defaultFirst || autoGroupName;
 
     var group = {
 
@@ -1645,7 +1706,10 @@ function main(config) {
       "type": "select",
 
       "proxies":
-        (["AI", "Netflix", "TikTok"].indexOf(name) >= 0 ? [] : [autoGroupName]).concat(availableRegions).concat([
+        (["AI", "Netflix", "TikTok"].indexOf(name) >= 0
+          ? []
+          : [first].concat(first !== autoGroupName ? [autoGroupName] : [])
+        ).concat(availableRegions).concat([
 
           "国内直连"
 
@@ -1676,7 +1740,9 @@ function main(config) {
 
     createBusinessGroup("AI"),
 
-    createBusinessGroup("YouTube"),
+    createBusinessGroup("YouTube", nearGroupName),
+
+    mediaGroup,
 
     createBusinessGroup("Google"),
 
@@ -1780,6 +1846,8 @@ function main(config) {
 
       .concat(businessGroups)
 
+      .concat(nearGroup ? [nearGroup] : [])
+
       .concat([
 
         networkTestGroup
@@ -1855,9 +1923,9 @@ function main(config) {
     // Site media CDN direct playback (2026-12-25): explicit proxy
     // rules instead of MATCH, so twimg/redgifs always take the
     // auto group and show up named in the connection log.
-    "DOMAIN-SUFFIX,twimg.com,一键代理",
+    "DOMAIN-SUFFIX,twimg.com,媒体",
 
-    "DOMAIN-SUFFIX,redgifs.com,一键代理",
+    "DOMAIN-SUFFIX,redgifs.com,媒体",
 
 
     // --------------------------------------------------------------
