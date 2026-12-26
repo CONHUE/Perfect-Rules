@@ -1735,7 +1735,12 @@ function main(config) {
   });
 
   (regionNodes["其他地区"] || []).forEach(function (node) {
-    if (/优选\s*IP/i.test(node) && nearNodes.indexOf(node) < 0) nearNodes.push(node);
+    // CFNext preferred-entry nodes are named by carrier (电信-05,
+    // 移动-03, 联通-02) with no region in the name; they are the
+    // same preferred-entry pool as 优选IP nodes, so they belong in
+    // the near pool too (2026-12-26: subscription became all
+    // 电信-xx after carrier filtering, near pool went empty).
+    if ((/优选\s*IP/i.test(node) || /^(电信|移动|联通)[-\s·]/.test(node)) && nearNodes.indexOf(node) < 0) nearNodes.push(node);
   });
 
   var nearGroupName = nearNodes.length > 0 ? "近区自动" : autoGroupName;
