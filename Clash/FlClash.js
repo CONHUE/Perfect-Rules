@@ -383,14 +383,19 @@ function main(config) {
     : [];
 
 
+  // 信息节点（剩余流量/到期/官网等）不是真节点：不进自动池与地区组，
+  // 否则 smart/url-test 会去测一个连不上的假节点（通用订阅兼容，2026-12-26）
+  function isInfoNode(name) {
+    return /剩余|到期|过期|已用|总流量|官网|订阅地址|更新订阅|公告|客服|加群|网址|expire|traffic|remaining|official\s*site/i.test(String(name));
+  }
+
   var proxyNames = [];
 
   originalProxies.forEach(function(proxy) {
 
-    if (proxy && proxy.name) {
+    if (proxy && proxy.name && !isInfoNode(proxy.name) && proxyNames.indexOf(proxy.name) < 0) {
 
       proxyNames.push(proxy.name);
-
     }
 
   });
@@ -1240,6 +1245,8 @@ function main(config) {
 
     "香港": [
 
+      /🇭🇰/,
+
       /香港/i,
 
       /\bHK\b/i,
@@ -1254,6 +1261,8 @@ function main(config) {
 
 
     "台湾": [
+
+      /🇹🇼/,
 
       /台湾/i,
 
@@ -1275,6 +1284,8 @@ function main(config) {
 
 
     "日本": [
+
+      /🇯🇵/,
 
       /日本/i,
 
@@ -1301,6 +1312,8 @@ function main(config) {
 
     "新加坡": [
 
+      /🇸🇬/,
+
       /新加坡/i,
 
       /\bSG\b/i,
@@ -1315,6 +1328,8 @@ function main(config) {
 
 
     "韩国": [
+
+      /🇰🇷/,
 
       /韩国/i,
 
@@ -1336,6 +1351,8 @@ function main(config) {
 
 
     "美国": [
+
+      /🇺🇸/,
 
       /美国/i,
 
@@ -1366,6 +1383,8 @@ function main(config) {
 
     "加拿大": [
 
+      /🇨🇦/,
+
       /加拿大/i,
 
       /Canada/i,
@@ -1381,6 +1400,8 @@ function main(config) {
 
     "英国": [
 
+      /🇬🇧/,
+
       /英国/i,
 
       /UK/i,
@@ -1393,7 +1414,39 @@ function main(config) {
 
       /Manchester/i
 
-    ]
+    ],
+
+    "德国": [/🇩🇪/, /德国/i, /\bDE\b/i, /FRA/i, /Germany/i, /Frankfurt/i, /Berlin/i],
+
+    "法国": [/🇫🇷/, /法国/i, /\bFR\b/i, /CDG/i, /France/i, /Paris/i],
+
+    "荷兰": [/🇳🇱/, /荷兰/i, /\bNL\b/i, /AMS/i, /Netherlands/i, /Amsterdam/i],
+
+    "澳大利亚": [/🇦🇺/, /澳大利亚/i, /澳洲/i, /\bAU\b/i, /SYD/i, /Australia/i, /Sydney/i],
+
+    "印度": [/🇮🇳/, /印度/i, /\bIN\b/i, /India/i, /Mumbai/i],
+
+    "俄罗斯": [/🇷🇺/, /俄罗斯/i, /\bRU\b/i, /Russia/i, /Moscow/i],
+
+    "巴西": [/🇧🇷/, /巴西/i, /\bBR\b/i, /Brazil/i],
+
+    "土耳其": [/🇹🇷/, /土耳其/i, /\bTR\b/i, /Turkey/i, /Istanbul/i],
+
+    "阿联酋": [/🇦🇪/, /阿联酋/i, /迪拜/i, /\bAE\b/i, /Dubai/i],
+
+    "南非": [/🇿🇦/, /南非/i, /\bZA\b/i, /South\s*Africa/i],
+
+    "西班牙": [/🇪🇸/, /西班牙/i, /\bES\b/i, /Spain/i, /Madrid/i],
+
+    "意大利": [/🇮🇹/, /意大利/i, /\bIT\b/i, /Italy/i, /Milan/i],
+
+    "波兰": [/🇵🇱/, /波兰/i, /\bPL\b/i, /Poland/i, /Warsaw/i],
+
+    "瑞士": [/🇨🇭/, /瑞士/i, /\bCH\b/i, /Switzerland/i, /Zurich/i],
+
+    "瑞典": [/🇸🇪/, /瑞典/i, /\bSE\b/i, /Sweden/i, /Stockholm/i],
+
+    "芬兰": [/🇫🇮/, /芬兰/i, /\bFI\b/i, /Finland/i, /Helsinki/i]
 
   };
 
@@ -1435,32 +1488,18 @@ function main(config) {
   // 23. Build region node lists
   // ================================================================
 
-  var regionNodes = {
+  var regionNodes = { "其他地区": [] };
 
-    "香港": [],
+  Object.keys(regionPatterns).forEach(function(region) {
 
-    "台湾": [],
+    regionNodes[region] = [];
 
-    "日本": [],
-
-    "新加坡": [],
-
-    "韩国": [],
-
-    "美国": [],
-
-    "加拿大": [],
-
-    "英国": [],
-
-    "其他地区": []
-
-  };
+  });
 
 
   originalProxies.forEach(function(proxy) {
 
-    if (!proxy || !proxy.name) {
+    if (!proxy || !proxy.name || isInfoNode(proxy.name)) {
 
       return;
 
@@ -1471,11 +1510,11 @@ function main(config) {
       detectRegion(String(proxy.name));
 
 
-    regionNodes[region].push(
+    if (regionNodes[region].indexOf(proxy.name) < 0) {
 
-      proxy.name
+      regionNodes[region].push(proxy.name);
 
-    );
+    }
 
   });
 
@@ -1501,6 +1540,38 @@ function main(config) {
     "加拿大",
 
     "英国",
+
+    "德国",
+
+    "法国",
+
+    "荷兰",
+
+    "澳大利亚",
+
+    "印度",
+
+    "俄罗斯",
+
+    "巴西",
+
+    "土耳其",
+
+    "阿联酋",
+
+    "南非",
+
+    "西班牙",
+
+    "意大利",
+
+    "波兰",
+
+    "瑞士",
+
+    "瑞典",
+
+    "芬兰",
 
     "其他地区"
 
