@@ -6,6 +6,7 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.2-generic Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
   //   1.8.1-generic 评审收尾：provider filter 短缩写加边界防误匹配、
   //     合并机场规则过滤机场 MATCH、Muse 图标抽常量
   //   1.8.0-generic 通用版：安全默认（smart 关/find-process off）、
@@ -73,16 +74,16 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.1-generic";
+  var SCRIPT_VERSION = "1.8.2-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
   var ICON_BASE_URL = RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/icons/";
-  // Muse 图标走 jsdelivr npm 路径（非 gh），由镜像基址派生跟随换镜像；
-  // 若镜像不是 jsdelivr 兼容结构，单独改这一行。
-  var CLAUDE_ICON_URL = RULE_MIRROR_BASE.replace(/gh\/$/, "") +
-    "npm/@lobehub/icons-static-png@latest/light/claude.png";
+  // Muse 组图标用 lili 头像（仓库 Clash/icons/lili.jpg），
+  // 由镜像基址派生跟随换镜像。
+  var CLAUDE_ICON_URL = RULE_MIRROR_BASE +
+    "CONHUE/Perfect-Rules@main/Clash/icons/lili.jpg";
 
   // 地区/业务组名单一来源：保留组名与 managedGroups 由此动态生成，
   // 扩展地区时在此加名 + 在 regionPatterns 加匹配、groupIcons 加图标。
