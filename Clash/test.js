@@ -61,7 +61,7 @@ function checkInvariants(out, label, opts = {}) {
   assert.deepStrictEqual(auto.proxies, ["香港01", "日本01", "美国01", "电信-05"],
     "自动选择为脚本自建组，含全部节点而非机场组对象");
   assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.3")), "摘要日志");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.4")), "摘要日志");
 }
 
 // 2. provider 混用 + 完全覆盖：机场组（故障转移/测速组/全部节点/机场自动组）
@@ -197,7 +197,7 @@ const gStrict = loadMain(genericCode.replace(
   assert.strictEqual(out.tun.stack, "mixed");
   assert.strictEqual(out.ntp["write-to-system"], false);
   assert.ok(!out.rules.some(r => r.includes("conhue")), "通用版无个人域名");
-  const summary = logs.find(l => l.includes("1.8.2-generic"));
+  const summary = logs.find(l => l.includes("1.8.3-generic"));
   assert.ok(summary && summary.includes('"smart":false') && summary.includes('"mergeAirportRules":false')
     && summary.includes('"platform":"mobile"'), "摘要日志字段");
 }
@@ -311,7 +311,7 @@ const gStrict = loadMain(genericCode.replace(
   assert.ok(!near.test("Russia-01") && !near.test("Finland-01"), "近区不误判");
 }
 
-// G9. 通用版合并机场规则同样过滤机场 MATCH；两版 Muse 图标为 lili 头像
+// G9. 通用版合并机场规则同样过滤机场 MATCH；两版 Muse 图标为 QX-icons 现成链接
 {
   const gMerge = loadMain(genericCode.replace(
     "var MERGE_AIRPORT_RULES = false", "var MERGE_AIRPORT_RULES = true"));
@@ -322,11 +322,11 @@ const gStrict = loadMain(genericCode.replace(
   const on = run(gMerge, cfg).out;
   assert.deepStrictEqual(on.rules.filter(r => /^MATCH,/i.test(r)), ["MATCH,一键代理"],
     "通用版机场 MATCH 被过滤");
-  const claudeIcon = "https://cdn.jsdelivr.net/gh/CONHUE/Perfect-Rules@main/Clash/icons/lili.jpg";
+  const claudeIcon = "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/claude-uni-v2.png";
   assert.strictEqual(run(main, { proxies: ["香港01"].map(node) }).out["proxy-groups"]
-    .find(g => g.name === "Muse").icon, claudeIcon, "个人版 Muse 图标为 lili 头像");
+    .find(g => g.name === "Muse").icon, claudeIcon, "个人版 Muse 图标为 QX-icons 链接");
   assert.strictEqual(run(gMain, { proxies: ["香港01"].map(node) }).out["proxy-groups"]
-    .find(g => g.name === "Muse").icon, claudeIcon, "通用版 Muse 图标为 lili 头像");
+    .find(g => g.name === "Muse").icon, claudeIcon, "通用版 Muse 图标为 QX-icons 链接");
 }
 
 console.log = origLog;
