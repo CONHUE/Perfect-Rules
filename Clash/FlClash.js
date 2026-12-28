@@ -39,13 +39,16 @@ function main(config) {
 
   var USE_SMART = true;
 
-  function applyAutoSelection(group) {
+  // forceUrlTest：有 proxy-providers 时 auto 组带 use，smart+use 的
+  // provider 节点延迟探测未经实机验证，回退 url-test 保兼容；
+  // 纯 proxies 场景保持 smart。
+  function applyAutoSelection(group, forceUrlTest) {
     group.url = "https://www.gstatic.com/generate_204";
     group.timeout = 5000;
     group.tolerance = 120;
     group["max-failed-times"] = 3;
     group["expected-status"] = 204;
-    if (USE_SMART) {
+    if (USE_SMART && !forceUrlTest) {
       group.type = "smart";
       group["uselightgbm"] = true;
       // collectdata writes a training CSV (up to ~100MB upstream);
@@ -352,6 +355,8 @@ function main(config) {
 
   // proxy-providers：节点由内核运行时载入，脚本枚举不到；有 provider 时
   // 保留机场 auto 组、自动/手动组用 use 引用 provider，不创建空组。
+  // 已知架构限制：地区组/近区池只来自 proxies，纯 provider 订阅下
+  // 地区分流缺失、业务组选项变少（auto/manual 靠 use 可选节点）。
   var proxyProviders = (config["proxy-providers"] && typeof config["proxy-providers"] === "object")
     ? Object.keys(config["proxy-providers"]) : [];
   var hasProviders = proxyProviders.length > 0;
@@ -366,12 +371,19 @@ function main(config) {
    "土耳其","阿联酋","南非","西班牙","意大利","波兰","瑞士","瑞典","芬兰",
    "其他地区","DIRECT","REJECT","GLOBAL"].forEach(function (n) { reservedGroupNames[n] = true; });
   var renamedNodes = {};
+  // 已有节点名 + 已重命名新名都参与冲突检查：已有「香港·节点」时
+  // 「香港」改名须避开它，否则会被去重丢弃、丢真实节点。
+  var existingNames = {};
+  originalProxies.forEach(function (proxy) {
+    if (proxy && proxy.name) existingNames[proxy.name] = true;
+  });
   originalProxies.forEach(function (proxy) {
     if (proxy && proxy.name && reservedGroupNames[proxy.name] && !isInfoNode(proxy.name)) {
       var renamed = proxy.name + "·节点";
       var suffix = 2;
-      while (reservedGroupNames[renamed]) { renamed = proxy.name + "·节点" + suffix; suffix++; }
+      while (reservedGroupNames[renamed] || existingNames[renamed]) { renamed = proxy.name + "·节点" + suffix; suffix++; }
       renamedNodes[proxy.name] = renamed;
+      existingNames[renamed] = true;
       proxy.name = renamed;
     }
   });
@@ -1009,7 +1021,7 @@ function main(config) {
       delete group["exclude-filter"];
     }
 
-    applyAutoSelection(group);
+    applyAutoSelection(group, hasProviders);
 
     if (!group["icon"]) {
       var autoIcon = getGroupIcon(group.name) || getGroupIcon("自动选择");
@@ -1062,6 +1074,8 @@ function main(config) {
   //
   // ================================================================
 
+  // 注意：机场自定义 rules / rule-providers 不保留，由脚本整体覆盖
+  // （设计选择，机场规则不合并）。
   config["rule-providers"] = {
 
     "AI":
@@ -1230,7 +1244,7 @@ function main(config) {
 
       /United\s*States/i,
 
-      /^(?!.*\bsouth\b).*america/i,
+      /^(?!.*\b(south|central)\b).*america/i,
 
       /Los\s*Angeles/i,
 
@@ -1300,6 +1314,7 @@ function main(config) {
 
     "波兰": [/🇵🇱/, /波兰/i, /(^|[^A-Za-z])PL([^A-Za-z]|$)/i, /Poland/i, /Warsaw/i],
 
+    // CH-01 仍命中瑞士：排除连字符会误伤 CH- 开头真实瑞士节点，权衡保留。
     "瑞士": [/🇨🇭/, /瑞士/i, /(^|[^A-Za-z])CH(?![0-9A-Za-z])/i, /Switzerland/i, /Zurich/i],
 
     "瑞典": [/🇸🇪/, /瑞典/i, /(^|[^A-Za-z])SE([^A-Za-z]|$)/i, /Sweden/i, /Stockholm/i],
@@ -1541,7 +1556,7 @@ function main(config) {
     autoGroupName = "自动选择";
     var createdAuto = { "name": autoGroupName, "proxies": proxyNames.slice() };
     if (hasProviders) createdAuto["use"] = proxyProviders.slice();
-    applyAutoSelection(createdAuto);
+    applyAutoSelection(createdAuto, hasProviders);
     var createdAutoIcon = getGroupIcon(autoGroupName);
     if (createdAutoIcon) createdAuto["icon"] = createdAutoIcon;
     preservedGroups.unshift(createdAuto);
@@ -2024,13 +2039,18 @@ function main(config) {
     });
     Object.keys(builtinTargets).forEach(function (k) { validNames[k] = true; });
 
-    config["proxy-groups"].forEach(function (gr) {
-      if (gr && Array.isArray(gr.proxies)) {
-        var before = gr.proxies.length;
-        gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
-        if (gr.proxies.length !== before) changed = true;
-      }
-    });
+    // 有 proxy-providers 时 provider 节点名不在 validNames（脚本枚举不到），
+    // 跳过组 proxies 悬空清理防误删机场组里的 provider 节点引用；
+    // 规则目标清理（下方）不受影响。纯 proxies 场景照常清理。
+    if (!hasProviders) {
+      config["proxy-groups"].forEach(function (gr) {
+        if (gr && Array.isArray(gr.proxies)) {
+          var before = gr.proxies.length;
+          gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
+          if (gr.proxies.length !== before) changed = true;
+        }
+      });
+    }
 
     var keptGroups = config["proxy-groups"].filter(function (gr) {
       // 有 use（proxy-providers）的组即使 proxies 为空也保留，节点运行时载入。
