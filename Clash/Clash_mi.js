@@ -21,19 +21,20 @@ function main(config) {
   // GitHub Rule Providers:
   //   Responsible for actual routing rules
   //
-  // Network Test:
-  //   Follow airport's default manual selector
-  //
+  // ================================================================
+  // 用户自定义区（通用化 2026-12-29）：个性化域名集中在此，
+  // 换人使用时改/删这几行即可，下方逻辑不用动。默认值 = fan 现行值。
   // ================================================================
 
+  var USER_DIRECT_DOMAINS = ["conhue.ccwu.cc"];        // 直连域名后缀
+  var USER_MEDIA_DOMAINS = ["twimg.com", "redgifs.com"]; // 走「媒体」组
+  var USER_FIXED_EXIT_DOMAINS = ["accounts.google.com", "myaccount.google.com"]; // 走「手动选择」固定出口，防自动切 IP 触发风控
+  var USER_ENABLE_ADS_REJECT = true;                   // 广告拦截开关
+  var USER_ADS_SUFFIXES = ["doubleclick.net", "googlesyndication.com", "googleadservices.com"];
+  var USER_ADS_DOMAINS = ["adservice.google.com"];
   // ================================================================
-  // Smart kernel toggle (preview, 2026-12-15)
-  //
-  // true  = auto groups become type: smart (vernesong mihomo only;
-  //         normal kernels will refuse to start)
-  // false = original url-test behaviour, safe on any kernel
-  // Flip this one line to roll back; nothing else needs changing.
-  // ================================================================
+
+  // Smart 内核开关：true=smart 组（仅 vernesong 内核），false=url-test 通用回滚。
 
   var USE_SMART = true;
 
@@ -87,11 +88,7 @@ function main(config) {
 
   config["disable-keep-alive"] = false;
 
-  // GeoData: business RULE-SETs are single GEOSITE lines (youtube.yaml =
-  // "GEOSITE,youtube" etc.), so without geosite.dat they silently never
-  // match and everything falls through to MATCH. Point geox-url at the
-  // jsdelivr mirror (same CDN as rule providers) and auto-update daily.
-  // Added 2026-12-24 after YouTube traffic was seen on the MATCH group.
+  // 业务规则集是单行 GEOSITE，geosite.dat 没下到就静默落 MATCH，故指镜像每日更新。
   config["geo-auto-update"] = true;
 
   config["geo-update-interval"] = 24;
@@ -213,16 +210,8 @@ function main(config) {
 
     ],
 
-    // No fallback/fallback-filter (2026-12-28, kept removed
-    // 2026-12-29): foreign domains resolve via geolocation-!cn
-    // policy (Cloudflare/Google DoH, author original restored
-    // 2026-12-29 per fan); fallback pointed at the same foreign
-    // pair and only issued parallel duplicate queries for
-    // google/youtube/github etc. (doh.pub cancels +
-    // fallback-filter.geosite deprecation in the 2026-12-28 log).
-    // mihomo docs: nameserver-policy takes priority over
-    // nameserver/fallback; fake-ip mode means the answer only
-    // feeds routing, real resolution happens at the proxy node.
+    // 不加 fallback：与 nameserver-policy 同为国外 DoH 时只会重复并行查询。
+    // 若删掉 policy 或换不可信 nameserver，再加与 policy 不同的 fallback 服务器作兜底。
 
   };
 
@@ -350,8 +339,7 @@ function main(config) {
     ? config["proxies"]
     : [];
 
-  // 信息节点（剩余流量/到期/官网等）不是真节点：不进自动池与地区组，
-  // 否则 smart/url-test 会去测一个连不上的假节点（通用订阅兼容，2026-12-26）
+  // 信息节点（流量/到期/官网）不是真节点，不进自动池与地区组。
   function isInfoNode(name) {
     return /剩余|到期|过期|已用|总流量|官网|订阅地址|更新订阅|公告|客服|加群|网址|expire|traffic|remaining|official\s*site/i.test(String(name));
   }
@@ -366,6 +354,18 @@ function main(config) {
     }
 
   });
+
+  // 重名节点去重（保留第一个）：mihomo 拒绝重名 proxy，通用订阅常见。
+  var seenProxy = {};
+  config["proxies"] = originalProxies.filter(function (proxy) {
+    if (!proxy || !proxy.name || seenProxy[proxy.name]) return false;
+    seenProxy[proxy.name] = true;
+    return true;
+  });
+
+  if (proxyNames.length === 0 && typeof console !== "undefined" && console.log) {
+    console.log("[Clash_mi] 警告：订阅无可用节点（空订阅或仅 proxy-providers），流量将全部直连，请检查订阅。");
+  }
 
   // ================================================================
   // 8. Original airport proxy groups
@@ -544,7 +544,12 @@ function main(config) {
 
     "媒体": true,
 
-    "Muse": true
+    "Muse": true,
+
+    "德国": true, "法国": true, "荷兰": true, "澳大利亚": true,
+    "印度": true, "俄罗斯": true, "巴西": true, "土耳其": true,
+    "阿联酋": true, "南非": true, "西班牙": true, "意大利": true,
+    "波兰": true, "瑞士": true, "瑞典": true, "芬兰": true
 
   };
 
@@ -584,7 +589,7 @@ function main(config) {
 
     var patterns = [
 
-      /ai/i,
+      /(^|[^a-z])ai([^a-z]|$)/i,
 
       /openai/i,
 
@@ -1052,9 +1057,9 @@ function main(config) {
 
       /香港/i,
 
-      /\bHK\b/i,
+      /(^|[^A-Za-z])HK([^A-Za-z]|$)/i,
 
-      /HKG/i,
+      /(^|[^A-Za-z])HKG([^A-Za-z]|$)/i,
 
       /Hong\s*Kong/i,
 
@@ -1070,13 +1075,13 @@ function main(config) {
 
       /台灣/i,
 
-      /\bTW\b/i,
+      /(^|[^A-Za-z])TW([^A-Za-z]|$)/i,
 
-      /TPE/i,
+      /(^|[^A-Za-z])TPE([^A-Za-z]|$)/i,
 
-      /KHH/i,
+      /(^|[^A-Za-z])KHH([^A-Za-z]|$)/i,
 
-      /TSA/i,
+      /(^|[^A-Za-z])TSA([^A-Za-z]|$)/i,
 
       /Taiwan/i,
 
@@ -1090,17 +1095,17 @@ function main(config) {
 
       /日本/i,
 
-      /\bJP\b/i,
+      /(^|[^A-Za-z])JP([^A-Za-z]|$)/i,
 
-      /NRT/i,
+      /(^|[^A-Za-z])NRT([^A-Za-z]|$)/i,
 
-      /HND/i,
+      /(^|[^A-Za-z])HND([^A-Za-z]|$)/i,
 
-      /KIX/i,
+      /(^|[^A-Za-z])KIX([^A-Za-z]|$)/i,
 
-      /CTS/i,
+      /(^|[^A-Za-z])CTS([^A-Za-z]|$)/i,
 
-      /FUK/i,
+      /(^|[^A-Za-z])FUK([^A-Za-z]|$)/i,
 
       /Japan/i,
 
@@ -1116,11 +1121,11 @@ function main(config) {
 
       /新加坡/i,
 
-      /\bSG\b/i,
+      /(^|[^A-Za-z])SG([^A-Za-z]|$)/i,
 
-      /SIN/i,
+      /(^|[^A-Za-z])SIN([^A-Za-z]|$)/i,
 
-      /XSP/i,
+      /(^|[^A-Za-z])XSP([^A-Za-z]|$)/i,
 
       /Singapore/i
 
@@ -1134,13 +1139,13 @@ function main(config) {
 
       /韓國/i,
 
-      /\bKR\b/i,
+      /(^|[^A-Za-z])KR([^A-Za-z]|$)/i,
 
-      /ICN/i,
+      /(^|[^A-Za-z])ICN([^A-Za-z]|$)/i,
 
-      /GMP/i,
+      /(^|[^A-Za-z])GMP([^A-Za-z]|$)/i,
 
-      /PUS/i,
+      /(^|[^A-Za-z])PUS([^A-Za-z]|$)/i,
 
       /Korea/i,
 
@@ -1154,17 +1159,17 @@ function main(config) {
 
       /美国/i,
 
-      /\bUS\b/i,
+      /(^|[^A-Za-z])US([^A-Za-z]|$)/i,
 
       /\bUSA\b/i,
 
-      /LAX/i,
+      /(^|[^A-Za-z])LAX([^A-Za-z]|$)/i,
 
-      /SFO/i,
+      /(^|[^A-Za-z])SFO([^A-Za-z]|$)/i,
 
-      /JFK/i,
+      /(^|[^A-Za-z])JFK([^A-Za-z]|$)/i,
 
-      /SJC/i,
+      /(^|[^A-Za-z])SJC([^A-Za-z]|$)/i,
 
       /United\s*States/i,
 
@@ -1200,7 +1205,7 @@ function main(config) {
 
       /英国/i,
 
-      /UK/i,
+      /(^|[^A-Za-z])UK([^A-Za-z]|$)/i,
 
       /United\s*Kingdom/i,
 
@@ -1212,37 +1217,37 @@ function main(config) {
 
     ],
 
-    "德国": [/🇩🇪/, /德国/i, /\bDE\b/i, /FRA/i, /Germany/i, /Frankfurt/i, /Berlin/i],
+    "德国": [/🇩🇪/, /德国/i, /(^|[^A-Za-z])DE([^A-Za-z]|$)/i, /(^|[^A-Za-z])FRA([^A-Za-z]|$)/i, /Germany/i, /Frankfurt/i, /Berlin/i],
 
-    "法国": [/🇫🇷/, /法国/i, /\bFR\b/i, /CDG/i, /France/i, /Paris/i],
+    "法国": [/🇫🇷/, /法国/i, /(^|[^A-Za-z])FR([^A-Za-z]|$)/i, /(^|[^A-Za-z])CDG([^A-Za-z]|$)/i, /France/i, /Paris/i],
 
-    "荷兰": [/🇳🇱/, /荷兰/i, /\bNL\b/i, /AMS/i, /Netherlands/i, /Amsterdam/i],
+    "荷兰": [/🇳🇱/, /荷兰/i, /(^|[^A-Za-z])NL([^A-Za-z]|$)/i, /(^|[^A-Za-z])AMS([^A-Za-z]|$)/i, /Netherlands/i, /Amsterdam/i],
 
-    "澳大利亚": [/🇦🇺/, /澳大利亚/i, /澳洲/i, /\bAU\b/i, /SYD/i, /Australia/i, /Sydney/i],
+    "澳大利亚": [/🇦🇺/, /澳大利亚/i, /澳洲/i, /(^|[^A-Za-z])AU([^A-Za-z]|$)/i, /(^|[^A-Za-z])SYD([^A-Za-z]|$)/i, /Australia/i, /Sydney/i],
 
-    "印度": [/🇮🇳/, /印度/i, /\bIN\b/i, /India/i, /Mumbai/i],
+    "印度": [/🇮🇳/, /印度/i, /(^|[^A-Za-z])IN([^A-Za-z]|$)/i, /India/i, /Mumbai/i],
 
-    "俄罗斯": [/🇷🇺/, /俄罗斯/i, /\bRU\b/i, /Russia/i, /Moscow/i],
+    "俄罗斯": [/🇷🇺/, /俄罗斯/i, /(^|[^A-Za-z])RU([^A-Za-z]|$)/i, /Russia/i, /Moscow/i],
 
-    "巴西": [/🇧🇷/, /巴西/i, /\bBR\b/i, /Brazil/i],
+    "巴西": [/🇧🇷/, /巴西/i, /(^|[^A-Za-z])BR([^A-Za-z]|$)/i, /Brazil/i],
 
-    "土耳其": [/🇹🇷/, /土耳其/i, /\bTR\b/i, /Turkey/i, /Istanbul/i],
+    "土耳其": [/🇹🇷/, /土耳其/i, /(^|[^A-Za-z])TR([^A-Za-z]|$)/i, /Turkey/i, /Istanbul/i],
 
-    "阿联酋": [/🇦🇪/, /阿联酋/i, /迪拜/i, /\bAE\b/i, /Dubai/i],
+    "阿联酋": [/🇦🇪/, /阿联酋/i, /迪拜/i, /(^|[^A-Za-z])AE([^A-Za-z]|$)/i, /Dubai/i],
 
-    "南非": [/🇿🇦/, /南非/i, /\bZA\b/i, /South\s*Africa/i],
+    "南非": [/🇿🇦/, /南非/i, /(^|[^A-Za-z])ZA([^A-Za-z]|$)/i, /South\s*Africa/i],
 
-    "西班牙": [/🇪🇸/, /西班牙/i, /\bES\b/i, /Spain/i, /Madrid/i],
+    "西班牙": [/🇪🇸/, /西班牙/i, /(^|[^A-Za-z])ES([^A-Za-z]|$)/i, /Spain/i, /Madrid/i],
 
-    "意大利": [/🇮🇹/, /意大利/i, /\bIT\b/i, /Italy/i, /Milan/i],
+    "意大利": [/🇮🇹/, /意大利/i, /(^|[^A-Za-z])IT([^A-Za-z]|$)/i, /Italy/i, /Milan/i],
 
-    "波兰": [/🇵🇱/, /波兰/i, /\bPL\b/i, /Poland/i, /Warsaw/i],
+    "波兰": [/🇵🇱/, /波兰/i, /(^|[^A-Za-z])PL([^A-Za-z]|$)/i, /Poland/i, /Warsaw/i],
 
-    "瑞士": [/🇨🇭/, /瑞士/i, /\bCH\b/i, /Switzerland/i, /Zurich/i],
+    "瑞士": [/🇨🇭/, /瑞士/i, /(^|[^A-Za-z])CH([^A-Za-z]|$)/i, /Switzerland/i, /Zurich/i],
 
-    "瑞典": [/🇸🇪/, /瑞典/i, /\bSE\b/i, /Sweden/i, /Stockholm/i],
+    "瑞典": [/🇸🇪/, /瑞典/i, /(^|[^A-Za-z])SE([^A-Za-z]|$)/i, /Sweden/i, /Stockholm/i],
 
-    "芬兰": [/🇫🇮/, /芬兰/i, /\bFI\b/i, /Finland/i, /Helsinki/i]
+    "芬兰": [/🇫🇮/, /芬兰/i, /(^|[^A-Za-z])FI([^A-Za-z]|$)/i, /Finland/i, /Helsinki/i]
 
   };
 
@@ -1480,16 +1485,9 @@ function main(config) {
     preservedGroups.unshift(applyAutoSelection({ "name": autoGroupName, "proxies": proxyNames.slice() }));
   }
 
-  // --------------------------------------------------------------
-  // Near-region pool (2026-12-25, from fan's connection logs):
-  // dial timeouts clustered on the all-node auto pool picking far
-  // or dead nodes; successful YouTube/media connections were SG /
-  // JP / 优选IP nodes. 近区自动 = HK/TW/JP/SG/KR nodes plus 优选IP
-  // entry nodes (exit region not in the name, but empirically the
-  // node that carried twimg). YouTube and the media group default
-  // to this smaller pool; the all-node auto group stays as the
-  // second option for manual fallback.
-  // --------------------------------------------------------------
+  // 近区池：港台日新韩节点 + 无地区名的优选/运营商命名节点（入口在近区）。
+  // 地区明确时以地区为准：运营商名只在「其他地区」里判，故「联通-美国」
+  // 不进近区、「电信-香港」按香港进近区，多地区订阅不误判。
 
   var nearNodes = [];
 
@@ -1500,12 +1498,7 @@ function main(config) {
   });
 
   (regionNodes["其他地区"] || []).forEach(function (node) {
-    // CFNext preferred-entry nodes are named by carrier (电信-05,
-    // 移动-03, 联通-02) with no region in the name; they are the
-    // same preferred-entry pool as 优选IP nodes, so they belong in
-    // the near pool too (2026-12-26: subscription became all
-    // 电信-xx after carrier filtering, near pool went empty).
-    if ((/优选\s*IP/i.test(node) || /^(电信|移动|联通)[-\s·]/.test(node)) && nearNodes.indexOf(node) < 0) nearNodes.push(node);
+    if ((/优选\s*IP/i.test(node) || /(电信|移动|联通|广电)/.test(node)) && nearNodes.indexOf(node) < 0) nearNodes.push(node);
   });
 
   var nearGroupName = nearNodes.length > 0 ? "近区自动" : autoGroupName;
@@ -1518,11 +1511,7 @@ function main(config) {
     if (nearIcon) nearGroup["icon"] = nearIcon;
   }
 
-  // Every rule/business selector puts the same three choices first
-  // (2026-12-29, fan): 近区自动, 自动选择, 手动选择. This overrides
-  // the earlier AI/Netflix/TikTok manual-country-only exception;
-  // their defaults therefore become 近区自动 too. Dedupe when the
-  // near pool is empty and nearGroupName falls back to autoGroupName.
+  // 所有业务组前三选项统一：近区自动、自动选择、手动选择（去重）。
   function selectorFrontOptions() {
     return [nearGroupName, autoGroupName, "手动选择"].filter(
       function (name, idx, arr) { return arr.indexOf(name) === idx; }
@@ -1546,10 +1535,7 @@ function main(config) {
 
   if (mediaIcon) mediaGroup["icon"] = mediaIcon;
 
-  // 一键代理 (MATCH fallback) also defaults to the near pool:
-  // 2026-12-25 log showed remaining dial timeouts all on the
-  // all-node auto pool (carrier-named nodes), while YouTube on
-  // the near pool (HK nodes) had none.
+  // 一键代理（MATCH 兜底）同样默认近区池。
   mainSelector.proxies =
     selectorFrontOptions()
       .concat(availableRegions)
@@ -1583,17 +1569,7 @@ function main(config) {
 
   }
 
-  // --------------------------------------------------------------
-  // Shared manual selector (2026-12-28, fan): one select group
-  // listing individual nodes, shared by every business group as
-  // a "手动选择" option, replacing the earlier Google-only
-  // fixed-exit group. Picking a single node pins the exit IP
-  // (smart/region groups auto-switch and change IP, which
-  // triggers Google account risk control during login), so
-  // accounts.google.com / myaccount.google.com route here.
-  // Near-pool nodes come first so the default is a near node;
-  // the rest of the nodes follow for manual fallback.
-  // --------------------------------------------------------------
+  // 共用手动组：单节点固定出口（防自动切 IP 触发风控），近区节点排前。
 
   var manualGroup = {
 
@@ -1612,14 +1588,7 @@ function main(config) {
 
   if (manualIcon) manualGroup["icon"] = manualIcon;
 
-  // Muse keeps 日本 first when present (fan's fixed-Japan choice,
-  // unchanged), but otherwise gets the same selector options as
-  // every other business group (2026-12-29, fan: 通用保持一致):
-  // 近区自动, 自动选择, 手动选择, then the remaining regions and
-  // 国内直连. Without a 日本 region it defaults to 近区自动 like
-  // the rest. Previously Muse only listed regions + 手动选择, so
-  // on a carrier-named subscription (regions collapse to 其他地区)
-  // it showed just two options.
+  // Muse：有日本组时默认日本，其余选项与其它业务组一致。
   function claudeGroupProxies() {
     var hasJapan = availableRegions.indexOf("日本") >= 0;
     return (hasJapan ? ["日本"] : [])
@@ -1675,7 +1644,6 @@ function main(config) {
 
   };
 
-  // 流量默认走自动后，网络检测跟一键代理，测的才是实际出口
   networkTestGroup["proxies"] = [
 
     "一键代理"
@@ -1693,21 +1661,9 @@ function main(config) {
   }
 
   // ================================================================
-  // 30. Final proxy-group list (display order only, 2026-12-29)
-  //
-  // Borrowed ordering ideas:
-  // - AkiraNyx/clash-party-override: total-entry group pinned on
-  //   top, business groups follow rule-matching order.
-  // - wchiway/mihomo-proxy: service groups separated from region
-  //   groups, main/all entries first.
-  //
-  // Layers: entry (一键代理/手动选择/近区自动/自动选择) ->
-  // business -> regions -> tools (网络检测/国内直连).
-  // Preserved airport groups (failover/all-nodes etc.) go last
-  // so they stay visible without pushing managed groups down;
-  // the auto-select group is lifted into the entry layer.
-  // Only the display order changes: group defaults, options and
-  // rules are untouched.
+  // 30. 组显示顺序（借鉴 AkiraNyx/clash-party-override 总入口置顶、
+  // wchiway/mihomo-proxy 服务组与地区组分开）：入口>业务>地区>工具，
+  // 机场保留组最后。只改顺序，不改默认/选项/规则。
   // ================================================================
 
   var autoGroup = null;
@@ -1751,29 +1707,8 @@ function main(config) {
       .concat(preservedRest);
 
   // ================================================================
-  // 31. Routing rules
-  //
-  // IMPORTANT:
-  //
-  // Rule Providers are deliberately ordered:
-  //
-  // NetworkTest
-  // AI
-  // YouTube
-  // Google
-  // GitHub
-  // Netflix
-  // Spotify
-  // Steam
-  // Telegram
-  // TikTok
-  // Apple
-  // Microsoft
-  // CN / Private
-  // MATCH
-  //
-  // YouTube MUST be before Google.
-  //
+  // 31. Routing rules（YouTube 必须在 Google 前；显式域名打底防
+  // GEOSITE 数据未下到时静默落 MATCH，规则集作长尾）
   // ================================================================
 
   config["rules"] = [
@@ -1796,40 +1731,9 @@ function main(config) {
 
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
 
-    // --------------------------------------------------------------
-    // Own domain (Cloudflare): site/API/tgproxy/WebDAV direct to CF edge;
-    // media CDNs (twimg/redgifs) are not under this suffix and still
-    // fall through to MATCH proxy. Added 2026-12-24.
-    // --------------------------------------------------------------
-
-    "DOMAIN-SUFFIX,conhue.ccwu.cc,DIRECT",
-
-    // Site media CDN direct playback (2026-12-25): explicit proxy
-    // rules instead of MATCH, so twimg/redgifs always take the
-    // auto group and show up named in the connection log.
-    "DOMAIN-SUFFIX,twimg.com,媒体",
-
-    "DOMAIN-SUFFIX,redgifs.com,媒体",
-
-    // --------------------------------------------------------------
-    // Ads / tracking (added 2026-12-25 at fan's request)
-    //
-    // GEOSITE category-ads-all covers banner/tracker domains
-    // (doubleclick, googlesyndication, ...). It cannot block
-    // YouTube in-stream ads: those share googlevideo.com with the
-    // content itself. Explicit suffixes below keep the worst
-    // offenders blocked even if geosite data fails to load.
-    // --------------------------------------------------------------
-
-    "DOMAIN-SUFFIX,doubleclick.net,REJECT",
-
-    "DOMAIN-SUFFIX,googlesyndication.com,REJECT",
-
-    "DOMAIN-SUFFIX,googleadservices.com,REJECT",
-
-    "DOMAIN,adservice.google.com,REJECT",
-
-    "GEOSITE,category-ads-all,REJECT",
+    // 用户自定义（顶部配置区）：直连 / 媒体 / 广告拦截。
+    // 广告 GEOSITE 拦不了 YouTube 贴片（与正片同 googlevideo 域名）。
+    "__USER_RULES__",
 
     // --------------------------------------------------------------
     // Network Test
@@ -1845,8 +1749,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,meta.ai,Muse",
 
-    // Muse backend VM domain: seen in log falling into RuleSet(AI)
-    // with a dial timeout; keep it on the fixed near-region Muse group.
+    // Muse 后端域名，跟 Muse 组。
     "DOMAIN-SUFFIX,metaaivm.com,Muse",
 
     "DOMAIN,gemini.google.com,AI",
@@ -1881,14 +1784,8 @@ function main(config) {
 
     "RULE-SET,YouTube,YouTube",
 
-    // --------------------------------------------------------------
-    // Google account (fixed exit via 手动选择 group).
-    // Exact DOMAIN rules must precede DOMAIN-SUFFIX,google.com.
-    // --------------------------------------------------------------
-
-    "DOMAIN,accounts.google.com,手动选择",
-
-    "DOMAIN,myaccount.google.com,手动选择",
+    // 固定出口域名（顶部配置区），精确 DOMAIN 须在 google.com 后缀前。
+    "__USER_FIXED_EXIT__",
 
     // --------------------------------------------------------------
     // Google
@@ -2028,17 +1925,25 @@ function main(config) {
 
   ];
 
+  // 展开用户自定义规则（保持原顺序位置）
+  var userRules = USER_DIRECT_DOMAINS.map(function (d) { return "DOMAIN-SUFFIX," + d + ",DIRECT"; })
+    .concat(USER_MEDIA_DOMAINS.map(function (d) { return "DOMAIN-SUFFIX," + d + ",媒体"; }))
+    .concat(USER_ENABLE_ADS_REJECT
+      ? USER_ADS_SUFFIXES.map(function (d) { return "DOMAIN-SUFFIX," + d + ",REJECT"; })
+          .concat(USER_ADS_DOMAINS.map(function (d) { return "DOMAIN," + d + ",REJECT"; }))
+          .concat(["GEOSITE,category-ads-all,REJECT"])
+      : []);
+  var userFixedExit = USER_FIXED_EXIT_DOMAINS.map(function (d) { return "DOMAIN," + d + ",手动选择"; });
+  config["rules"] = config["rules"].reduce(function (acc, rule) {
+    if (rule === "__USER_RULES__") return acc.concat(userRules);
+    if (rule === "__USER_FIXED_EXIT__") return acc.concat(userFixedExit);
+    acc.push(rule);
+    return acc;
+  }, []);
+
   // ================================================================
-  // 31.5 Prune dangling references (patched by lili, 2026-12-11)
-  //
-  // Fix: preserved groups (e.g. 故障转移) could reference region
-  // groups that isAllNodesGroup() dropped when a region had few
-  // nodes (e.g. 日本节点 / 荷兰节点 with only 2 nodes), which made
-  // Mihomo reject the whole config on load. Filter every group's
-  // proxies to names that still exist, drop groups that become
-  // empty, and repeat until stable (dropping a group can orphan
-  // another group that referenced it). Rules pointing at a dropped
-  // group are dropped too, except the final MATCH.
+  // 31.5 清悬空引用：组选项/规则指向已不存在的组时剔除，迭代至稳定，
+  // 防 mihomo 整份配置加载失败（MATCH 除外由规则过滤逻辑保留目标校验）。
   // ================================================================
 
   var changed = true;
