@@ -1,7 +1,7 @@
 function main(config) {
 
   // ================================================================
-  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261211 + smart-preview-20261215
+  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261229 + smart-preview-20261215
   //
   // Architecture:
   //
@@ -25,8 +25,6 @@ function main(config) {
   //   Follow airport's default manual selector
   //
   // ================================================================
-
-
 
   // ================================================================
   // Smart kernel toggle (preview, 2026-12-15)
@@ -104,7 +102,6 @@ function main(config) {
     "mmdb": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb"
   };
 
-
   // ================================================================
   // 2. Profile
   // ================================================================
@@ -116,7 +113,6 @@ function main(config) {
     "store-fake-ip": true
 
   };
-
 
   // ================================================================
   // 3. DNS
@@ -230,7 +226,6 @@ function main(config) {
 
   };
 
-
   // ================================================================
   // 4. TUN
   // ================================================================
@@ -268,7 +263,6 @@ function main(config) {
     "disable-icmp-forwarding": true
 
   };
-
 
   // ================================================================
   // 5. Sniffer
@@ -330,7 +324,6 @@ function main(config) {
 
   };
 
-
   // ================================================================
   // 6. NTP
   // ================================================================
@@ -349,7 +342,6 @@ function main(config) {
 
   };
 
-
   // ================================================================
   // 7. Original airport proxies
   // ================================================================
@@ -357,7 +349,6 @@ function main(config) {
   var originalProxies = Array.isArray(config["proxies"])
     ? config["proxies"]
     : [];
-
 
   // 信息节点（剩余流量/到期/官网等）不是真节点：不进自动池与地区组，
   // 否则 smart/url-test 会去测一个连不上的假节点（通用订阅兼容，2026-12-26）
@@ -376,7 +367,6 @@ function main(config) {
 
   });
 
-
   // ================================================================
   // 8. Original airport proxy groups
   // ================================================================
@@ -385,14 +375,12 @@ function main(config) {
     ? config["proxy-groups"]
     : [];
 
-
   // ================================================================
   // 9. Perfect-Rules icon CDN
   // ================================================================
 
   var iconBaseURL =
     "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/icons/";
-
 
   var groupIcons = {
 
@@ -446,10 +434,43 @@ function main(config) {
 
     "近区自动": "Proxy.png",
 
-    "媒体": "Other.png"
+    "媒体": "Other.png",
+
+    "Muse": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png",
+
+    "德国": "Other.png",
+
+    "法国": "Other.png",
+
+    "荷兰": "Other.png",
+
+    "澳大利亚": "Other.png",
+
+    "印度": "Other.png",
+
+    "俄罗斯": "Other.png",
+
+    "巴西": "Other.png",
+
+    "土耳其": "Other.png",
+
+    "阿联酋": "Other.png",
+
+    "南非": "Other.png",
+
+    "西班牙": "Other.png",
+
+    "意大利": "Other.png",
+
+    "波兰": "Other.png",
+
+    "瑞士": "Other.png",
+
+    "瑞典": "Other.png",
+
+    "芬兰": "Other.png"
 
   };
-
 
   function getGroupIcon(name) {
 
@@ -459,10 +480,11 @@ function main(config) {
 
     }
 
-    return iconBaseURL + groupIcons[name];
+    return /^https?:\/\//.test(groupIcons[name])
+      ? groupIcons[name]
+      : iconBaseURL + groupIcons[name];
 
   }
-
 
   // ================================================================
   // 10. Managed groups
@@ -520,10 +542,11 @@ function main(config) {
 
     "近区自动": true,
 
-    "媒体": true
+    "媒体": true,
+
+    "Muse": true
 
   };
-
 
   // ================================================================
   // 11. Built-in targets
@@ -545,7 +568,6 @@ function main(config) {
 
   };
 
-
   // ================================================================
   // 12. Business group detection
   // ================================================================
@@ -559,7 +581,6 @@ function main(config) {
     }
 
     var text = String(name);
-
 
     var patterns = [
 
@@ -619,7 +640,6 @@ function main(config) {
 
     ];
 
-
     for (var i = 0; i < patterns.length; i++) {
 
       if (patterns[i].test(text)) {
@@ -630,11 +650,9 @@ function main(config) {
 
     }
 
-
     return false;
 
   }
-
 
   // ================================================================
   // 13. Auto-select detection
@@ -647,7 +665,6 @@ function main(config) {
       return false;
 
     }
-
 
     return (
 
@@ -663,7 +680,6 @@ function main(config) {
 
   }
 
-
   // ================================================================
   // 14. Failover detection
   // ================================================================
@@ -675,7 +691,6 @@ function main(config) {
       return false;
 
     }
-
 
     return (
 
@@ -689,7 +704,6 @@ function main(config) {
 
   }
 
-
   // ================================================================
   // 15. All-node detection
   // ================================================================
@@ -701,7 +715,6 @@ function main(config) {
       return false;
 
     }
-
 
     return (
 
@@ -719,7 +732,6 @@ function main(config) {
 
   }
 
-
   function getProxyComposition(group) {
 
     var result = {
@@ -736,7 +748,6 @@ function main(config) {
 
     };
 
-
     if (
 
       !group ||
@@ -749,10 +760,8 @@ function main(config) {
 
     }
 
-
     result.total =
       group.proxies.length;
-
 
     group.proxies.forEach(function(item) {
 
@@ -762,7 +771,6 @@ function main(config) {
 
       }
 
-
       if (proxyNames.indexOf(item) !== -1) {
 
         result.actualNodes++;
@@ -771,7 +779,6 @@ function main(config) {
 
       }
 
-
       if (builtinTargets[item]) {
 
         result.builtin++;
@@ -779,7 +786,6 @@ function main(config) {
         return;
 
       }
-
 
       var referencedGroup =
         originalGroups.some(function(g) {
@@ -794,7 +800,6 @@ function main(config) {
 
         });
 
-
       if (referencedGroup) {
 
         result.groups++;
@@ -803,16 +808,13 @@ function main(config) {
 
       }
 
-
       result.unknown++;
 
     });
 
-
     return result;
 
   }
-
 
   function isAllNodesGroup(group) {
 
@@ -822,10 +824,8 @@ function main(config) {
 
     }
 
-
     var name =
       String(group.name);
-
 
     if (isAllNodeName(name)) {
 
@@ -833,17 +833,14 @@ function main(config) {
 
     }
 
-
     if (isBusinessGroupName(name)) {
 
       return false;
 
     }
 
-
     var composition =
       getProxyComposition(group);
-
 
     if (composition.total === 0) {
 
@@ -851,25 +848,21 @@ function main(config) {
 
     }
 
-
     if (composition.actualNodes < 2) {
 
       return false;
 
     }
 
-
     var ratio =
       composition.actualNodes /
       composition.total;
-
 
     if (ratio < 0.3) {
 
       return false;
 
     }
-
 
     if (composition.groups > 0) {
 
@@ -883,11 +876,9 @@ function main(config) {
 
     }
 
-
     return true;
 
   }
-
 
   // ================================================================
   // 16. Preserve airport basic groups
@@ -901,7 +892,6 @@ function main(config) {
 
   var preservedGroups = [];
 
-
   originalGroups.forEach(function(group) {
 
     if (!group || !group.name) {
@@ -910,13 +900,11 @@ function main(config) {
 
     }
 
-
     if (managedGroups[group.name]) {
 
       return;
 
     }
-
 
     var isBasic =
 
@@ -926,27 +914,22 @@ function main(config) {
 
       isAllNodesGroup(group);
 
-
     if (!isBasic) {
 
       return;
 
     }
 
-
     var copied =
       JSON.parse(JSON.stringify(group));
-
 
     // Keep airport group visible.
 
     delete copied["hidden"];
 
-
     preservedGroups.push(copied);
 
   });
-
 
   // ================================================================
   // 17. Convert airport Auto-Select groups (smart / URL-Test)
@@ -960,20 +943,16 @@ function main(config) {
 
     }
 
-
     if (!isAutoSelectGroup(group.name)) {
 
       return;
 
     }
 
-
     group.proxies =
       proxyNames.slice();
 
-
     applyAutoSelection(group);
-
 
     delete group["disable-udp"];
 
@@ -981,166 +960,12 @@ function main(config) {
 
   });
 
-
-  // ================================================================
-  // 18. Find airport default manual selector
-  //
-  // Purpose:
-  //
-  //   Network Test
-  //       ↓
-  //   Airport Default Selector
-  //       ↓
-  //   User-selected node
-  //
-  // Example:
-  //
-  //   网络检测
-  //       ↓
-  //      九云
-  //       ↓
-  //      台湾节点
-  //
-  // Do NOT hardcode "九云".
-  // ================================================================
-
-  function findDefaultAirportGroup() {
-
-    var candidates = [];
-
-
-    originalGroups.forEach(function(group) {
-
-      if (!group || !group.name) {
-
-        return;
-
-      }
-
-
-      var name =
-        String(group.name);
-
-
-      // Ignore groups managed by Perfect-Rules.
-
-      if (managedGroups[name]) {
-
-        return;
-
-      }
-
-
-      // Ignore automatic groups.
-
-      if (isAutoSelectGroup(name)) {
-
-        return;
-
-      }
-
-
-      // Ignore failover groups.
-
-      if (isFailoverGroup(name)) {
-
-        return;
-
-      }
-
-
-      // Ignore obvious business groups.
-
-      if (isBusinessGroupName(name)) {
-
-        return;
-
-      }
-
-
-      if (group.type !== "select") {
-
-        return;
-
-      }
-
-
-      var composition =
-        getProxyComposition(group);
-
-
-      if (composition.actualNodes < 2) {
-
-        return;
-
-      }
-
-
-      candidates.push({
-
-        group: group,
-
-        score: 0,
-
-        index: candidates.length
-
-      });
-
-    });
-
-
-    // --------------------------------------------------------------
-    // Prefer an all-node manual selector.
-    //
-    // This matches common airport structures such as:
-    //
-    //   九云
-    //   节点
-    //   全部节点
-    //
-    // where the group directly contains many actual proxy nodes.
-    // --------------------------------------------------------------
-
-    for (var i = 0; i < candidates.length; i++) {
-
-      if (isAllNodesGroup(candidates[i].group)) {
-
-        return candidates[i].group.name;
-
-      }
-
-    }
-
-
-    // --------------------------------------------------------------
-    // Fallback:
-    //
-    // Use the first suitable manual select group.
-    // --------------------------------------------------------------
-
-    if (candidates.length > 0) {
-
-      return candidates[0].group.name;
-
-    }
-
-
-    return null;
-
-  }
-
-
-  var defaultAirportGroup =
-    findDefaultAirportGroup();
-
-
   // ================================================================
   // 19. Remote Rule Provider base URL
   // ================================================================
 
   var ruleBaseURL =
     "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/";
-
 
   // ================================================================
   // 20. Rule Provider factory
@@ -1165,7 +990,6 @@ function main(config) {
     };
 
   }
-
 
   // ================================================================
   // 21. Remote Rule Providers
@@ -1216,7 +1040,6 @@ function main(config) {
 
   };
 
-
   // ================================================================
   // 22. Region detection
   // ================================================================
@@ -1239,7 +1062,6 @@ function main(config) {
 
     ],
 
-
     "台湾": [
 
       /🇹🇼/,
@@ -1261,7 +1083,6 @@ function main(config) {
       /Taipei/i
 
     ],
-
 
     "日本": [
 
@@ -1289,7 +1110,6 @@ function main(config) {
 
     ],
 
-
     "新加坡": [
 
       /🇸🇬/,
@@ -1305,7 +1125,6 @@ function main(config) {
       /Singapore/i
 
     ],
-
 
     "韩国": [
 
@@ -1328,7 +1147,6 @@ function main(config) {
       /Seoul/i
 
     ],
-
 
     "美国": [
 
@@ -1360,7 +1178,6 @@ function main(config) {
 
     ],
 
-
     "加拿大": [
 
       /🇨🇦/,
@@ -1376,7 +1193,6 @@ function main(config) {
       /Montreal/i
 
     ],
-
 
     "英国": [
 
@@ -1430,7 +1246,6 @@ function main(config) {
 
   };
 
-
   function detectRegion(proxyName) {
 
     for (var region in regionPatterns) {
@@ -1441,10 +1256,8 @@ function main(config) {
 
       }
 
-
       var patterns =
         regionPatterns[region];
-
 
       for (var i = 0; i < patterns.length; i++) {
 
@@ -1458,11 +1271,9 @@ function main(config) {
 
     }
 
-
     return "其他地区";
 
   }
-
 
   // ================================================================
   // 23. Build region node lists
@@ -1476,7 +1287,6 @@ function main(config) {
 
   });
 
-
   originalProxies.forEach(function(proxy) {
 
     if (!proxy || !proxy.name || isInfoNode(proxy.name)) {
@@ -1485,10 +1295,8 @@ function main(config) {
 
     }
 
-
     var region =
       detectRegion(String(proxy.name));
-
 
     if (regionNodes[region].indexOf(proxy.name) < 0) {
 
@@ -1497,7 +1305,6 @@ function main(config) {
     }
 
   });
-
 
   // ================================================================
   // 24. Region order
@@ -1557,19 +1364,16 @@ function main(config) {
 
   ];
 
-
   // ================================================================
   // 25. Create region auto groups (smart / URL-Test)
   // ================================================================
 
   var regionGroups = [];
 
-
   regionOrder.forEach(function(region) {
 
     var nodes =
       regionNodes[region];
-
 
     if (
 
@@ -1583,7 +1387,6 @@ function main(config) {
 
     }
 
-
     var group = applyAutoSelection({
 
       "name": region,
@@ -1592,10 +1395,8 @@ function main(config) {
 
     });
 
-
     var icon =
       getGroupIcon(region);
-
 
     if (icon) {
 
@@ -1603,11 +1404,9 @@ function main(config) {
 
     }
 
-
     regionGroups.push(group);
 
   });
-
 
   var availableRegions =
     regionGroups.map(function(group) {
@@ -1615,7 +1414,6 @@ function main(config) {
       return group.name;
 
     });
-
 
   // ================================================================
   // 26. Domestic Direct
@@ -1635,10 +1433,8 @@ function main(config) {
 
   };
 
-
   var domesticIcon =
     getGroupIcon("国内直连");
-
 
   if (domesticIcon) {
 
@@ -1646,7 +1442,6 @@ function main(config) {
       domesticIcon;
 
   }
-
 
   // ================================================================
   // 27. One-click Proxy
@@ -1658,19 +1453,12 @@ function main(config) {
 
     "type": "select",
 
-    "proxies":
-      availableRegions.concat([
-
-        "国内直连"
-
-      ])
+    "proxies": []
 
   };
 
-
   var mainIcon =
     getGroupIcon("一键代理");
-
 
   if (mainIcon) {
 
@@ -1678,7 +1466,6 @@ function main(config) {
       mainIcon;
 
   }
-
 
   // ================================================================
   // 28. Service groups
@@ -1692,8 +1479,6 @@ function main(config) {
     autoGroupName = "自动选择";
     preservedGroups.unshift(applyAutoSelection({ "name": autoGroupName, "proxies": proxyNames.slice() }));
   }
-
-  mainSelector.proxies = [autoGroupName].concat(mainSelector.proxies);
 
   // --------------------------------------------------------------
   // Near-region pool (2026-12-25, from fan's connection logs):
@@ -1785,10 +1570,8 @@ function main(config) {
 
     };
 
-
     var icon =
       getGroupIcon(name);
-
 
     if (icon) {
 
@@ -1796,11 +1579,9 @@ function main(config) {
 
     }
 
-
     return group;
 
   }
-
 
   // --------------------------------------------------------------
   // Shared manual selector (2026-12-28, fan): one select group
@@ -1833,7 +1614,7 @@ function main(config) {
 
   var businessGroups = [
 
-    { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})).concat(["手动选择"]) },
+    { "name": "Muse", "type": "select", "icon": getGroupIcon("Muse"), "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})).concat(["手动选择"]) },
 
     createBusinessGroup("AI"),
 
@@ -1863,32 +1644,10 @@ function main(config) {
 
   ];
 
-
   // ================================================================
   // 29. Network Test
   //
-  // IMPORTANT:
-  //
-  // Network Test follows the airport's default manual selector.
-  //
-  // Example:
-  //
-  //   九云
-  //      ↓
-  //   台湾节点
-  //
-  // Network Test:
-  //
-  //   网络检测
-  //      ↓
-  //     九云
-  //      ↓
-  //   台湾节点
-  //
-  // Therefore the network diagnostic websites will test the same
-  // outbound proxy selected by the user in the airport's default
-  // manual selector.
-  //
+  // 网络检测跟一键代理（MATCH 兜底组），测的才是实际出口。
   // ================================================================
 
   var networkTestGroup = {
@@ -1901,7 +1660,6 @@ function main(config) {
 
   };
 
-
   // 流量默认走自动后，网络检测跟一键代理，测的才是实际出口
   networkTestGroup["proxies"] = [
 
@@ -1909,10 +1667,8 @@ function main(config) {
 
   ];
 
-
   var networkTestIcon =
     getGroupIcon("网络检测");
-
 
   if (networkTestIcon) {
 
@@ -1920,7 +1676,6 @@ function main(config) {
       networkTestIcon;
 
   }
-
 
   // ================================================================
   // 30. Final proxy-group list
@@ -1962,7 +1717,6 @@ function main(config) {
         mainSelector
 
       ]);
-
 
   // ================================================================
   // 31. Routing rules
@@ -2010,7 +1764,6 @@ function main(config) {
 
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
 
-
     // --------------------------------------------------------------
     // Own domain (Cloudflare): site/API/tgproxy/WebDAV direct to CF edge;
     // media CDNs (twimg/redgifs) are not under this suffix and still
@@ -2025,7 +1778,6 @@ function main(config) {
     "DOMAIN-SUFFIX,twimg.com,媒体",
 
     "DOMAIN-SUFFIX,redgifs.com,媒体",
-
 
     // --------------------------------------------------------------
     // Ads / tracking (added 2026-12-25 at fan's request)
@@ -2047,13 +1799,11 @@ function main(config) {
 
     "GEOSITE,category-ads-all,REJECT",
 
-
     // --------------------------------------------------------------
     // Network Test
     // --------------------------------------------------------------
 
     "RULE-SET,NetworkTest,网络检测",
-
 
     // --------------------------------------------------------------
     // AI
@@ -2079,7 +1829,6 @@ function main(config) {
 
     "RULE-SET,AI,AI",
 
-
     // --------------------------------------------------------------
     // YouTube
     //
@@ -2100,9 +1849,8 @@ function main(config) {
 
     "RULE-SET,YouTube,YouTube",
 
-
     // --------------------------------------------------------------
-    // Google account (fixed exit, see googleAccountGroup above).
+    // Google account (fixed exit via 手动选择 group).
     // Exact DOMAIN rules must precede DOMAIN-SUFFIX,google.com.
     // --------------------------------------------------------------
 
@@ -2124,7 +1872,6 @@ function main(config) {
 
     "RULE-SET,Google,Google",
 
-
     // --------------------------------------------------------------
     // GitHub
     // --------------------------------------------------------------
@@ -2136,7 +1883,6 @@ function main(config) {
     "DOMAIN-SUFFIX,githubassets.com,GitHub",
 
     "RULE-SET,GitHub,GitHub",
-
 
     // --------------------------------------------------------------
     // Netflix
@@ -2152,7 +1898,6 @@ function main(config) {
 
     "RULE-SET,Netflix,Netflix",
 
-
     // --------------------------------------------------------------
     // Spotify
     // --------------------------------------------------------------
@@ -2164,7 +1909,6 @@ function main(config) {
     "DOMAIN-SUFFIX,spotifycdn.com,Spotify",
 
     "RULE-SET,Spotify,Spotify",
-
 
     // --------------------------------------------------------------
     // Steam
@@ -2178,7 +1922,6 @@ function main(config) {
 
     "RULE-SET,Steam,Steam",
 
-
     // --------------------------------------------------------------
     // Telegram
     // --------------------------------------------------------------
@@ -2190,7 +1933,6 @@ function main(config) {
     "DOMAIN-SUFFIX,telegram.me,Telegram",
 
     "RULE-SET,Telegram,Telegram",
-
 
     // --------------------------------------------------------------
     // TikTok
@@ -2204,7 +1946,6 @@ function main(config) {
 
     "RULE-SET,TikTok,TikTok",
 
-
     // --------------------------------------------------------------
     // Apple
     // --------------------------------------------------------------
@@ -2216,7 +1957,6 @@ function main(config) {
     "DOMAIN-SUFFIX,mzstatic.com,Apple",
 
     "RULE-SET,Apple,Apple",
-
 
     // --------------------------------------------------------------
     // Microsoft
@@ -2232,7 +1972,6 @@ function main(config) {
 
     "RULE-SET,Microsoft,Microsoft",
 
-
     // --------------------------------------------------------------
     // Private
     // --------------------------------------------------------------
@@ -2240,7 +1979,6 @@ function main(config) {
     "GEOSITE,private,国内直连",
 
     "GEOIP,private,国内直连,no-resolve",
-
 
     // --------------------------------------------------------------
     // China
@@ -2250,7 +1988,6 @@ function main(config) {
 
     "GEOIP,cn,国内直连,no-resolve",
 
-
     // --------------------------------------------------------------
     // Final
     // --------------------------------------------------------------
@@ -2258,7 +1995,6 @@ function main(config) {
     "MATCH,一键代理"
 
   ];
-
 
   // ================================================================
   // 31.5 Prune dangling references (patched by lili, 2026-12-11)
@@ -2273,15 +2009,6 @@ function main(config) {
   // group are dropped too, except the final MATCH.
   // ================================================================
 
-  var builtinTargets2 = {
-    "DIRECT": true,
-    "REJECT": true,
-    "REJECT-DROP": true,
-    "PASS": true,
-    "COMPATIBLE": true,
-    "GLOBAL": true
-  };
-
   var changed = true;
   while (changed) {
     changed = false;
@@ -2292,7 +2019,7 @@ function main(config) {
     config["proxy-groups"].forEach(function (gr) {
       if (gr && gr.name) validNames[gr.name] = true;
     });
-    Object.keys(builtinTargets2).forEach(function (k) { validNames[k] = true; });
+    Object.keys(builtinTargets).forEach(function (k) { validNames[k] = true; });
 
     config["proxy-groups"].forEach(function (gr) {
       if (gr && Array.isArray(gr.proxies)) {
@@ -2316,7 +2043,7 @@ function main(config) {
     config["proxy-groups"].forEach(function (gr) {
       if (gr && gr.name) validGroupNames[gr.name] = true;
     });
-    Object.keys(builtinTargets2).forEach(function (k) { validGroupNames[k] = true; });
+    Object.keys(builtinTargets).forEach(function (k) { validGroupNames[k] = true; });
     config["rules"] = config["rules"].filter(function (rule) {
       if (typeof rule !== "string") return true;
       var parts = rule.split(",");
