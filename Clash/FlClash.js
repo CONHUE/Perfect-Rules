@@ -1612,9 +1612,26 @@ function main(config) {
 
   if (manualIcon) manualGroup["icon"] = manualIcon;
 
+  // Muse keeps 日本 first when present (fan's fixed-Japan choice,
+  // unchanged), but otherwise gets the same selector options as
+  // every other business group (2026-12-29, fan: 通用保持一致):
+  // 近区自动, 自动选择, 手动选择, then the remaining regions and
+  // 国内直连. Without a 日本 region it defaults to 近区自动 like
+  // the rest. Previously Muse only listed regions + 手动选择, so
+  // on a carrier-named subscription (regions collapse to 其他地区)
+  // it showed just two options.
+  function claudeGroupProxies() {
+    var hasJapan = availableRegions.indexOf("日本") >= 0;
+    return (hasJapan ? ["日本"] : [])
+      .concat(selectorFrontOptions())
+      .concat(availableRegions.filter(function (r) { return r !== "日本"; }))
+      .concat(["国内直连"])
+      .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
+  }
+
   var businessGroups = [
 
-    { "name": "Muse", "type": "select", "icon": getGroupIcon("Muse"), "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})).concat(["手动选择"]) },
+    { "name": "Muse", "type": "select", "icon": getGroupIcon("Muse"), "proxies": claudeGroupProxies() },
 
     createBusinessGroup("AI"),
 
