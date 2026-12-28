@@ -6,7 +6,8 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
-  //   1.8.3-generic Muse 组图标换 QX-icons 现成链接（claude-uni-v2）
+  //   1.8.4-generic Muse 图标链接大小写修正（Claude-uni-v2）
+  //   1.8.3-generic Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
 //   1.8.2-generic Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
   //   1.8.1-generic 评审收尾：provider filter 短缩写加边界防误匹配、
   //     合并机场规则过滤机场 MATCH、Muse 图标抽常量
@@ -75,7 +76,7 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.3-generic";
+  var SCRIPT_VERSION = "1.8.4-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
@@ -84,7 +85,7 @@ function main(config) {
   // Muse 组图标：QX-icons 仓库现成 Clash 图标（Muse from Meta，
   // 512px），来源 chenran71ran-oss/QX-icons icons/clash/universal。
   var CLAUDE_ICON_URL =
-    "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/claude-uni-v2.png";
+    "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/Claude-uni-v2.png";
 
   // 地区/业务组名单一来源：保留组名与 managedGroups 由此动态生成，
   // 扩展地区时在此加名 + 在 regionPatterns 加匹配、groupIcons 加图标。

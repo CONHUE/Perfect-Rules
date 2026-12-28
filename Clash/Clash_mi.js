@@ -3,7 +3,8 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
-  //   1.8.4 Muse 组图标换 QX-icons 现成链接（claude-uni-v2）
+  //   1.8.5 Muse 图标链接大小写修正（Claude-uni-v2）
+  //   1.8.4 Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
 //   1.8.3 Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
   //   1.8.2 完全覆盖订阅组：订阅自带机场组全部删除，只保留脚本自建组
   //   1.8.1 评审收尾：合并机场规则过滤机场 MATCH、Muse 图标抽常量
@@ -46,14 +47,14 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.4";
+  var SCRIPT_VERSION = "1.8.5";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
   // Muse 组图标：QX-icons 仓库现成 Clash 图标（Muse from Meta，
   // 512px），来源 chenran71ran-oss/QX-icons icons/clash/universal。
   var CLAUDE_ICON_URL =
-    "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/claude-uni-v2.png";
+    "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/Claude-uni-v2.png";
 
   // 合并开关用：先存机场原始规则，覆盖前捕获。
   var airportRules = Array.isArray(config["rules"]) ? config["rules"].slice() : [];
