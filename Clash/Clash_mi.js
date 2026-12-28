@@ -1624,19 +1624,17 @@ function main(config) {
 
     createBusinessGroup("Google", nearGroupName),
 
-    manualGroup,
-
     createBusinessGroup("GitHub", nearGroupName),
+
+    createBusinessGroup("Telegram", nearGroupName),
 
     createBusinessGroup("Netflix"),
 
     createBusinessGroup("Spotify", nearGroupName),
 
-    createBusinessGroup("Steam", nearGroupName),
-
-    createBusinessGroup("Telegram", nearGroupName),
-
     createBusinessGroup("TikTok"),
+
+    createBusinessGroup("Steam", nearGroupName),
 
     createBusinessGroup("Apple", nearGroupName),
 
@@ -1678,45 +1676,62 @@ function main(config) {
   }
 
   // ================================================================
-  // 30. Final proxy-group list
+  // 30. Final proxy-group list (display order only, 2026-12-29)
   //
-  // IMPORTANT:
+  // Borrowed ordering ideas:
+  // - AkiraNyx/clash-party-override: total-entry group pinned on
+  //   top, business groups follow rule-matching order.
+  // - wchiway/mihomo-proxy: service groups separated from region
+  //   groups, main/all entries first.
   //
-  // Airport groups are preserved.
-  //
-  // Example:
-  //
-  //   九云
-  //
-  // remains visible.
-  //
-  // Network Test follows the airport default selector.
-  //
+  // Layers: entry (一键代理/手动选择/近区自动/自动选择) ->
+  // business -> regions -> tools (网络检测/国内直连).
+  // Preserved airport groups (failover/all-nodes etc.) go last
+  // so they stay visible without pushing managed groups down;
+  // the auto-select group is lifted into the entry layer.
+  // Only the display order changes: group defaults, options and
+  // rules are untouched.
   // ================================================================
+
+  var autoGroup = null;
+
+  var preservedRest = [];
+
+  preservedGroups.forEach(function (group) {
+
+    if (!autoGroup && group.name === autoGroupName) {
+
+      autoGroup = group;
+
+    } else {
+
+      preservedRest.push(group);
+
+    }
+
+  });
 
   config["proxy-groups"] =
 
-    preservedGroups
-
-      .concat(businessGroups)
+    [mainSelector, manualGroup]
 
       .concat(nearGroup ? [nearGroup] : [])
 
-      .concat([
+      .concat(autoGroup ? [autoGroup] : [])
 
-        networkTestGroup
-
-      ])
+      .concat(businessGroups)
 
       .concat(regionGroups)
 
       .concat([
 
-        domesticDirectGroup,
+        networkTestGroup,
 
-        mainSelector
+        domesticDirectGroup
 
-      ]);
+      ])
+
+      .concat(preservedRest);
 
   // ================================================================
   // 31. Routing rules
