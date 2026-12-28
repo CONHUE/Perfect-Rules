@@ -217,46 +217,16 @@ function main(config) {
 
     ],
 
-    // fallback also domestic DoH (2026-12-28): policy already moved
-    // to Ali/Tencent, but fallback-filter domains (google/youtube/
-    // github...) still triggered a second query to Cloudflare/Google
-    // DoH over a direct domestic connection, which is slow/blocked.
-    // fake-ip mode: answers only feed routing decisions, the real
-    // connection resolves at the proxy node, so domestic DoH is safe.
-    "fallback": [
-
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
-
-    ],
-
-    "fallback-filter": {
-
-      "geoip": true,
-
-      "geoip-code": "CN",
-
-      "geosite": [
-
-        "gfw"
-
-      ],
-
-      "domain": [
-
-        "+.google.com",
-        "+.googleapis.com",
-        "+.googlevideo.com",
-        "+.youtube.com",
-        "+.github.com",
-        "+.openai.com",
-        "+.chatgpt.com",
-        "+.anthropic.com",
-        "+.claude.ai"
-
-      ]
-
-    }
+    // No fallback/fallback-filter (2026-12-28): nameserver,
+    // nameserver-policy (cn/private/geolocation-!cn), proxy-server
+    // and direct all resolve via the same Ali/Tencent DoH pair, so
+    // a fallback group pointing at the same servers only issued
+    // parallel duplicate queries for google/youtube/github etc.
+    // (doh.pub cancels + fallback-filter.geosite deprecation in
+    // the 2026-12-28 log). mihomo docs: nameserver-policy takes
+    // priority over nameserver/fallback; fake-ip mode means the
+    // answer only feeds routing, real resolution happens at the
+    // proxy node. Removing fallback changes no resolver choice.
 
   };
 
