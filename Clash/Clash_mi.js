@@ -196,8 +196,8 @@ function main(config) {
 
       "geolocation-!cn": [
 
-        "https://cloudflare-dns.com/dns-query",
-        "https://dns.google/dns-query"
+        "https://dns.alidns.com/dns-query",
+        "https://doh.pub/dns-query"
 
       ]
 
@@ -1832,21 +1832,21 @@ function main(config) {
 
     createBusinessGroup("Google", nearGroupName),
 
-    createBusinessGroup("GitHub"),
+    createBusinessGroup("GitHub", nearGroupName),
 
     createBusinessGroup("Netflix"),
 
-    createBusinessGroup("Spotify"),
+    createBusinessGroup("Spotify", nearGroupName),
 
-    createBusinessGroup("Steam"),
+    createBusinessGroup("Steam", nearGroupName),
 
-    createBusinessGroup("Telegram"),
+    createBusinessGroup("Telegram", nearGroupName),
 
     createBusinessGroup("TikTok"),
 
-    createBusinessGroup("Apple"),
+    createBusinessGroup("Apple", nearGroupName),
 
-    createBusinessGroup("Microsoft")
+    createBusinessGroup("Microsoft", nearGroupName)
 
   ];
 
