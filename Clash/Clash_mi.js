@@ -436,7 +436,7 @@ function main(config) {
 
     "Google": "Google.png",
 
-    "Google账号": "Google.png",
+    "手动选择": "Proxy.png",
 
     "GitHub": "GitHub.png",
 
@@ -510,7 +510,7 @@ function main(config) {
 
     "Google": true,
 
-    "Google账号": true,
+    "手动选择": true,
 
     "GitHub": true,
 
@@ -1773,7 +1773,7 @@ function main(config) {
       [nearGroupName]
         .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
         .concat(availableRegions)
-        .concat(["国内直连"])
+        .concat(["手动选择", "国内直连"])
 
   };
 
@@ -1789,7 +1789,7 @@ function main(config) {
     [nearGroupName]
       .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
       .concat(availableRegions)
-      .concat(["国内直连"]);
+      .concat(["手动选择", "国内直连"]);
 
   function createBusinessGroup(name, defaultFirst) {
 
@@ -1806,6 +1806,8 @@ function main(config) {
           ? []
           : [first].concat(first !== autoGroupName ? [autoGroupName] : [])
         ).concat(availableRegions).concat([
+
+          "手动选择",
 
           "国内直连"
 
@@ -1831,39 +1833,37 @@ function main(config) {
 
 
   // --------------------------------------------------------------
-  // Google account fixed exit (2026-12-28, fan confirmed):
-  // smart auto-switching changes the exit IP mid-login, and Google
-  // risk control answers with extra verification / captchas when
-  // one account shows many IPs in a short window. Region groups
-  // are smart groups too, so picking a region does NOT pin the IP.
-  // This select group therefore lists individual near-pool nodes
-  // first (default: first near node) so the exit stays put until
-  // fan manually switches; region groups and 近区自动 stay at the
-  // end as manual fallbacks. Login is low-frequency: stability
-  // beats speed, and a dead node is one manual tap to replace.
+  // Shared manual selector (2026-12-28, fan): one select group
+  // listing individual nodes, shared by every business group as
+  // a "手动选择" option, replacing the earlier Google-only
+  // fixed-exit group. Picking a single node pins the exit IP
+  // (smart/region groups auto-switch and change IP, which
+  // triggers Google account risk control during login), so
+  // accounts.google.com / myaccount.google.com route here.
+  // Near-pool nodes come first so the default is a near node;
+  // the rest of the nodes follow for manual fallback.
   // --------------------------------------------------------------
 
-  var googleAccountGroup = {
+  var manualGroup = {
 
-    "name": "Google账号",
+    "name": "手动选择",
 
     "type": "select",
 
     "proxies":
-      (nearNodes.length > 0 ? nearNodes.slice() : [nearGroupName])
-        .concat(availableRegions)
-        .concat(nearNodes.length > 0 ? [nearGroupName] : [])
+      nearNodes.slice()
+        .concat(proxyNames)
         .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; })
 
   };
 
-  var googleAccountIcon = getGroupIcon("Google账号");
+  var manualIcon = getGroupIcon("手动选择");
 
-  if (googleAccountIcon) googleAccountGroup["icon"] = googleAccountIcon;
+  if (manualIcon) manualGroup["icon"] = manualIcon;
 
   var businessGroups = [
 
-    { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
+    { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})).concat(["手动选择"]) },
 
     createBusinessGroup("AI"),
 
@@ -1873,7 +1873,7 @@ function main(config) {
 
     createBusinessGroup("Google", nearGroupName),
 
-    googleAccountGroup,
+    manualGroup,
 
     createBusinessGroup("GitHub", nearGroupName),
 
@@ -2136,9 +2136,9 @@ function main(config) {
     // Exact DOMAIN rules must precede DOMAIN-SUFFIX,google.com.
     // --------------------------------------------------------------
 
-    "DOMAIN,accounts.google.com,Google账号",
+    "DOMAIN,accounts.google.com,手动选择",
 
-    "DOMAIN,myaccount.google.com,Google账号",
+    "DOMAIN,myaccount.google.com,手动选择",
 
     // --------------------------------------------------------------
     // Google
