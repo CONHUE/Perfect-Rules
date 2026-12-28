@@ -1830,7 +1830,7 @@ function main(config) {
 
     mediaGroup,
 
-    createBusinessGroup("Google"),
+    createBusinessGroup("Google", nearGroupName),
 
     createBusinessGroup("GitHub"),
 
