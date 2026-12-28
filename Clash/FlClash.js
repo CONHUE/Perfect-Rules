@@ -1518,6 +1518,17 @@ function main(config) {
     if (nearIcon) nearGroup["icon"] = nearIcon;
   }
 
+  // Every rule/business selector puts the same three choices first
+  // (2026-12-29, fan): 近区自动, 自动选择, 手动选择. This overrides
+  // the earlier AI/Netflix/TikTok manual-country-only exception;
+  // their defaults therefore become 近区自动 too. Dedupe when the
+  // near pool is empty and nearGroupName falls back to autoGroupName.
+  function selectorFrontOptions() {
+    return [nearGroupName, autoGroupName, "手动选择"].filter(
+      function (name, idx, arr) { return arr.indexOf(name) === idx; }
+    );
+  }
+
   var mediaGroup = {
 
     "name": "媒体",
@@ -1525,10 +1536,9 @@ function main(config) {
     "type": "select",
 
     "proxies":
-      [nearGroupName]
-        .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
+      selectorFrontOptions()
         .concat(availableRegions)
-        .concat(["手动选择", "国内直连"])
+        .concat(["国内直连"])
 
   };
 
@@ -1541,14 +1551,11 @@ function main(config) {
   // all-node auto pool (carrier-named nodes), while YouTube on
   // the near pool (HK nodes) had none.
   mainSelector.proxies =
-    [nearGroupName]
-      .concat(nearGroupName !== autoGroupName ? [autoGroupName] : [])
+    selectorFrontOptions()
       .concat(availableRegions)
-      .concat(["手动选择", "国内直连"]);
+      .concat(["国内直连"]);
 
-  function createBusinessGroup(name, defaultFirst) {
-
-    var first = defaultFirst || autoGroupName;
+  function createBusinessGroup(name) {
 
     var group = {
 
@@ -1557,16 +1564,9 @@ function main(config) {
       "type": "select",
 
       "proxies":
-        (["AI", "Netflix", "TikTok"].indexOf(name) >= 0
-          ? []
-          : [first].concat(first !== autoGroupName ? [autoGroupName] : [])
-        ).concat(availableRegions).concat([
-
-          "手动选择",
-
-          "国内直连"
-
-        ])
+        selectorFrontOptions()
+          .concat(availableRegions)
+          .concat(["国内直连"])
 
     };
 
@@ -1618,27 +1618,27 @@ function main(config) {
 
     createBusinessGroup("AI"),
 
-    createBusinessGroup("YouTube", nearGroupName),
+    createBusinessGroup("YouTube"),
 
     mediaGroup,
 
-    createBusinessGroup("Google", nearGroupName),
+    createBusinessGroup("Google"),
 
-    createBusinessGroup("GitHub", nearGroupName),
+    createBusinessGroup("GitHub"),
 
-    createBusinessGroup("Telegram", nearGroupName),
+    createBusinessGroup("Telegram"),
 
     createBusinessGroup("Netflix"),
 
-    createBusinessGroup("Spotify", nearGroupName),
+    createBusinessGroup("Spotify"),
 
     createBusinessGroup("TikTok"),
 
-    createBusinessGroup("Steam", nearGroupName),
+    createBusinessGroup("Steam"),
 
-    createBusinessGroup("Apple", nearGroupName),
+    createBusinessGroup("Apple"),
 
-    createBusinessGroup("Microsoft", nearGroupName)
+    createBusinessGroup("Microsoft")
 
   ];
 
