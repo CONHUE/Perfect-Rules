@@ -217,10 +217,16 @@ function main(config) {
 
     ],
 
+    // fallback also domestic DoH (2026-12-28): policy already moved
+    // to Ali/Tencent, but fallback-filter domains (google/youtube/
+    // github...) still triggered a second query to Cloudflare/Google
+    // DoH over a direct domestic connection, which is slow/blocked.
+    // fake-ip mode: answers only feed routing decisions, the real
+    // connection resolves at the proxy node, so domestic DoH is safe.
     "fallback": [
 
-      "https://cloudflare-dns.com/dns-query",
-      "https://dns.google/dns-query"
+      "https://dns.alidns.com/dns-query",
+      "https://doh.pub/dns-query"
 
     ],
 
@@ -430,6 +436,8 @@ function main(config) {
 
     "Google": "Google.png",
 
+    "Google账号": "Google.png",
+
     "GitHub": "GitHub.png",
 
     "网络检测": "Network-test.png",
@@ -501,6 +509,8 @@ function main(config) {
     "YouTube": true,
 
     "Google": true,
+
+    "Google账号": true,
 
     "GitHub": true,
 
@@ -1820,6 +1830,37 @@ function main(config) {
   }
 
 
+  // --------------------------------------------------------------
+  // Google account fixed exit (2026-12-28, fan confirmed):
+  // smart auto-switching changes the exit IP mid-login, and Google
+  // risk control answers with extra verification / captchas when
+  // one account shows many IPs in a short window. Region groups
+  // are smart groups too, so picking a region does NOT pin the IP.
+  // This select group therefore lists individual near-pool nodes
+  // first (default: first near node) so the exit stays put until
+  // fan manually switches; region groups and 近区自动 stay at the
+  // end as manual fallbacks. Login is low-frequency: stability
+  // beats speed, and a dead node is one manual tap to replace.
+  // --------------------------------------------------------------
+
+  var googleAccountGroup = {
+
+    "name": "Google账号",
+
+    "type": "select",
+
+    "proxies":
+      (nearNodes.length > 0 ? nearNodes.slice() : [nearGroupName])
+        .concat(availableRegions)
+        .concat(nearNodes.length > 0 ? [nearGroupName] : [])
+        .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; })
+
+  };
+
+  var googleAccountIcon = getGroupIcon("Google账号");
+
+  if (googleAccountIcon) googleAccountGroup["icon"] = googleAccountIcon;
+
   var businessGroups = [
 
     { "name": "Muse", "type": "select", "icon": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png", "proxies": ["日本","香港","台湾","新加坡","韩国"].filter(function(r){return availableRegions.indexOf(r)>=0;}).concat(availableRegions.filter(function(r){return ["日本","香港","台湾","新加坡","韩国"].indexOf(r)<0;})) },
@@ -1831,6 +1872,8 @@ function main(config) {
     mediaGroup,
 
     createBusinessGroup("Google", nearGroupName),
+
+    googleAccountGroup,
 
     createBusinessGroup("GitHub", nearGroupName),
 
@@ -2087,6 +2130,15 @@ function main(config) {
 
     "RULE-SET,YouTube,YouTube",
 
+
+    // --------------------------------------------------------------
+    // Google account (fixed exit, see googleAccountGroup above).
+    // Exact DOMAIN rules must precede DOMAIN-SUFFIX,google.com.
+    // --------------------------------------------------------------
+
+    "DOMAIN,accounts.google.com,Google账号",
+
+    "DOMAIN,myaccount.google.com,Google账号",
 
     // --------------------------------------------------------------
     // Google
