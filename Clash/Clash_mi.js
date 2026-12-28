@@ -1,7 +1,11 @@
 function main(config) {
 
   // ================================================================
-  // Clash Mi / Mihomo Perfect-Rules v1.7-patched-20261229 + smart-preview-20261215
+  // Clash Mi / Mihomo Perfect-Rules
+  // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.0 完美化：P0 边界四项、摘要日志+校验、回归测试、机场规则合并开关
+  //   1.7.x 通用化：用户自定义区、provider 兼容、地区正则防误判、组排序
+  //   1.7   smart 组（vernesong 内核）+ 近区优选 + 显式域名规则打底
   //
   // Architecture:
   //
@@ -32,16 +36,31 @@ function main(config) {
   var USER_ENABLE_ADS_REJECT = true;                   // 广告拦截开关
   var USER_ADS_SUFFIXES = ["doubleclick.net", "googlesyndication.com", "googleadservices.com"];
   var USER_ADS_DOMAINS = ["adservice.google.com"];
+  // 机场规则合并开关：false=机场 rules/rule-providers 整体覆盖（默认）；
+  // true=机场规则追加在脚本规则之后（MATCH 之前）、rule-providers 合并
+  // 且同名 key 以脚本为准。机场规则质量不可控，默认不合并。
+  var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  // Smart 内核开关：true=smart 组（仅 vernesong 内核，fan 内核支持故默认开），
-  // false=url-test 通用回滚。不支持 smart 的内核请改 false。
+  var SCRIPT_VERSION = "1.8.0";
+
+  // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
+  var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
+
+  // 合并开关用：先存机场原始规则，覆盖前捕获。
+  var airportRules = Array.isArray(config["rules"]) ? config["rules"].slice() : [];
+  var airportRuleProviders = (config["rule-providers"] && typeof config["rule-providers"] === "object")
+    ? config["rule-providers"] : {};
+
+  // Smart 内核开关：smart 组仅 vernesong 系内核支持（JS 覆写环境拿不到
+  // 内核版本，无法运行时探测，开关即正解）。fan 内核已验证故默认 true；
+  // 分享给未知内核请改 false 回退 url-test，兼容所有 mihomo。
 
   var USE_SMART = true;
 
-  // forceUrlTest：有 proxy-providers 时 auto 组带 use，smart+use 的
-  // provider 节点延迟探测未经实机验证，回退 url-test 保兼容；
-  // 纯 proxies 场景保持 smart。
+  // forceUrlTest：仅当组实际带 use（proxy-providers）时回退 url-test——
+  // smart+use 的 provider 节点延迟探测未经实机验证；纯 proxies 的组
+  // 即使订阅里有 provider 也保持 smart。
   function applyAutoSelection(group, forceUrlTest) {
     group.url = "https://www.gstatic.com/generate_204";
     group.timeout = 5000;
@@ -101,9 +120,9 @@ function main(config) {
   config["geo-update-interval"] = 24;
 
   config["geox-url"] = {
-    "geoip": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat",
-    "geosite": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat",
-    "mmdb": "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/country.mmdb"
+    "geoip": RULE_MIRROR_BASE + "MetaCubeX/meta-rules-dat@release/geoip.dat",
+    "geosite": RULE_MIRROR_BASE + "MetaCubeX/meta-rules-dat@release/geosite.dat",
+    "mmdb": RULE_MIRROR_BASE + "MetaCubeX/meta-rules-dat@release/country.mmdb"
   };
 
   // ================================================================
@@ -127,7 +146,7 @@ function main(config) {
     "enable": true,
 
     // 0.0.0.0:53 配合 allow-lan=false + TUN dns-hijack 在手机场景可用；
-    // 改 127.0.0.1 可能影响 hijack 转发，未实测故保留。
+    // 桌面分享场景可评估改 127.0.0.1:53（需实测 hijack 配合），默认不改。
     "listen": "0.0.0.0:53",
 
     "prefer-h3": false,
@@ -382,7 +401,8 @@ function main(config) {
       var renamed = proxy.name + "·节点";
       var suffix = 2;
       while (reservedGroupNames[renamed] || existingNames[renamed]) { renamed = proxy.name + "·节点" + suffix; suffix++; }
-      renamedNodes[proxy.name] = renamed;
+      // 只记录首个同名节点：去重保留第一个，组引用同步指向它才一致。
+      if (!renamedNodes[proxy.name]) renamedNodes[proxy.name] = renamed;
       existingNames[renamed] = true;
       proxy.name = renamed;
     }
@@ -433,7 +453,7 @@ function main(config) {
   // ================================================================
 
   var iconBaseURL =
-    "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/icons/";
+    RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/icons/";
 
   var groupIcons = {
 
@@ -1021,7 +1041,7 @@ function main(config) {
       delete group["exclude-filter"];
     }
 
-    applyAutoSelection(group, hasProviders);
+    applyAutoSelection(group, Array.isArray(group["use"]) && group["use"].length > 0);
 
     if (!group["icon"]) {
       var autoIcon = getGroupIcon(group.name) || getGroupIcon("自动选择");
@@ -1039,7 +1059,7 @@ function main(config) {
   // ================================================================
 
   var ruleBaseURL =
-    "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/";
+    RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/rules/";
 
   // ================================================================
   // 19. Rule Provider factory
@@ -1074,9 +1094,9 @@ function main(config) {
   //
   // ================================================================
 
-  // 注意：机场自定义 rules / rule-providers 不保留，由脚本整体覆盖
-  // （设计选择，机场规则不合并）。
-  config["rule-providers"] = {
+  // 注意：机场自定义 rules / rule-providers 默认不保留，由脚本整体覆盖
+  // （MERGE_AIRPORT_RULES=true 时合并，脚本同名 key 覆盖机场）。
+  var scriptRuleProviders = {
 
     "AI":
       createRuleProvider("ai.yaml"),
@@ -1115,6 +1135,9 @@ function main(config) {
       createRuleProvider("network-test.yaml")
 
   };
+  config["rule-providers"] = MERGE_AIRPORT_RULES
+    ? Object.assign({}, airportRuleProviders, scriptRuleProviders)
+    : scriptRuleProviders;
 
   // ================================================================
   // 21. Region detection
@@ -1556,7 +1579,7 @@ function main(config) {
     autoGroupName = "自动选择";
     var createdAuto = { "name": autoGroupName, "proxies": proxyNames.slice() };
     if (hasProviders) createdAuto["use"] = proxyProviders.slice();
-    applyAutoSelection(createdAuto, hasProviders);
+    applyAutoSelection(createdAuto, Array.isArray(createdAuto["use"]) && createdAuto["use"].length > 0);
     var createdAutoIcon = getGroupIcon(autoGroupName);
     if (createdAutoIcon) createdAuto["icon"] = createdAutoIcon;
     preservedGroups.unshift(createdAuto);
@@ -2022,11 +2045,25 @@ function main(config) {
     return acc;
   }, []);
 
+  // 机场规则合并（开关默认关）：追加在脚本规则之后、MATCH 之前
+  // （MATCH 之后不可达），脚本规则优先命中。
+  if (MERGE_AIRPORT_RULES && airportRules.length > 0) {
+    var matchIdx = config["rules"].lastIndexOf("MATCH,一键代理");
+    if (matchIdx >= 0) {
+      config["rules"] = config["rules"].slice(0, matchIdx)
+        .concat(airportRules, config["rules"].slice(matchIdx));
+    } else {
+      config["rules"] = config["rules"].concat(airportRules);
+    }
+  }
+
   // ================================================================
   // 30.5 清悬空引用：组选项/规则指向已不存在的组时剔除，迭代至稳定，
   // 防 mihomo 整份配置加载失败（MATCH 除外由规则过滤逻辑保留目标校验）。
   // ================================================================
 
+  var droppedGroupCount = 0;
+  var droppedRuleCount = 0;
   var changed = true;
   while (changed) {
     changed = false;
@@ -2039,25 +2076,27 @@ function main(config) {
     });
     Object.keys(builtinTargets).forEach(function (k) { validNames[k] = true; });
 
-    // 有 proxy-providers 时 provider 节点名不在 validNames（脚本枚举不到），
-    // 跳过组 proxies 悬空清理防误删机场组里的 provider 节点引用；
-    // 规则目标清理（下方）不受影响。纯 proxies 场景照常清理。
-    if (!hasProviders) {
-      config["proxy-groups"].forEach(function (gr) {
-        if (gr && Array.isArray(gr.proxies)) {
-          var before = gr.proxies.length;
-          gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
-          if (gr.proxies.length !== before) changed = true;
-        }
-      });
-    }
+    // 有 proxy-providers 时 provider 节点名不在 validNames（脚本枚举不到）：
+    // 只清理脚本自建组（选项一定来自有效集合），机场保留组不动，
+    // 防误删其 provider 节点引用；纯 proxies 场景全部照常清理。
+    config["proxy-groups"].forEach(function (gr) {
+      if (!gr || !Array.isArray(gr.proxies)) return;
+      if (hasProviders && !managedGroups[gr.name] &&
+          !(typeof createdAuto !== "undefined" && gr === createdAuto)) return;
+      var before = gr.proxies.length;
+      gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
+      if (gr.proxies.length !== before) changed = true;
+    });
 
     var keptGroups = config["proxy-groups"].filter(function (gr) {
-      // 有 use（proxy-providers）的组即使 proxies 为空也保留，节点运行时载入。
+      // 有 use / filter / exclude-filter 的组即使 proxies 为空也保留，
+      // 节点靠 provider 运行时载入与过滤。
       return gr && (!Array.isArray(gr.proxies) || gr.proxies.length > 0 ||
-        (Array.isArray(gr["use"]) && gr["use"].length > 0));
+        (Array.isArray(gr["use"]) && gr["use"].length > 0) ||
+        gr["filter"] || gr["exclude-filter"]);
     });
     if (keptGroups.length !== config["proxy-groups"].length) {
+      droppedGroupCount += config["proxy-groups"].length - keptGroups.length;
       config["proxy-groups"] = keptGroups;
       changed = true;
     }
@@ -2069,8 +2108,11 @@ function main(config) {
       if (gr && gr.name) validGroupNames[gr.name] = true;
     });
     Object.keys(builtinTargets).forEach(function (k) { validGroupNames[k] = true; });
+    var rulesBefore = config["rules"].length;
     config["rules"] = config["rules"].filter(function (rule) {
       if (typeof rule !== "string") return true;
+      // 逻辑规则目标不在 parts[2]，跳过过滤防误删（不解析完整语法）。
+      if (/^(AND|OR|NOT),/i.test(rule)) return true;
       var parts = rule.split(",");
       // Target is parts[1] for MATCH, parts[2] for all other rule
       // types (IP-CIDR / GEOIP rules carry a trailing ",no-resolve",
@@ -2081,11 +2123,56 @@ function main(config) {
       if (!target) return true;
       return !!validGroupNames[target];
     });
+    droppedRuleCount = rulesBefore - config["rules"].length;
   }
 
   // ================================================================
-  // 31. Return generated config
+  // 31. 校验 + 摘要日志（只警告不改配置，排障友好）
   // ================================================================
+
+  (function validateConfig() {
+    if (typeof console === "undefined" || !console.log) return;
+    var warnings = [];
+    var proxySeen = {}, groupSeen = {};
+    (config["proxies"] || []).forEach(function (pr) {
+      if (!pr || !pr.name) return;
+      if (proxySeen[pr.name]) warnings.push("重名 proxy: " + pr.name);
+      proxySeen[pr.name] = true;
+    });
+    (config["proxy-groups"] || []).forEach(function (gr) {
+      if (!gr || !gr.name) return;
+      if (groupSeen[gr.name]) warnings.push("重名 group: " + gr.name);
+      if (proxySeen[gr.name]) warnings.push("proxy 与 group 同名: " + gr.name);
+      groupSeen[gr.name] = true;
+      var empty = (!Array.isArray(gr.proxies) || gr.proxies.length === 0) &&
+        !(Array.isArray(gr["use"]) && gr["use"].length > 0) &&
+        !gr["filter"] && !gr["exclude-filter"];
+      if (empty) warnings.push("空组: " + gr.name);
+      (Array.isArray(gr["use"]) ? gr["use"] : []).forEach(function (u) {
+        if (!config["proxy-providers"] || !config["proxy-providers"][u]) {
+          warnings.push("组 " + gr.name + " 的 use 指向不存在的 provider: " + u);
+        }
+      });
+    });
+    (config["rules"] || []).forEach(function (rule) {
+      if (typeof rule !== "string" || /^(AND|OR|NOT),/i.test(rule)) return;
+      var parts = rule.split(",");
+      var target = parts[0] === "MATCH" ? parts[1] : parts[2];
+      if (target && !groupSeen[target] && !builtinTargets[target]) {
+        warnings.push("规则目标不存在: " + rule);
+      }
+    });
+    warnings.forEach(function (w) { console.log("[Clash_mi] 校验警告: " + w); });
+    console.log("[Clash_mi] v" + SCRIPT_VERSION + " " + JSON.stringify({
+      proxies: (config["proxies"] || []).length,
+      groups: (config["proxy-groups"] || []).length,
+      rules: (config["rules"] || []).length,
+      providers: proxyProviders.length,
+      droppedGroups: droppedGroupCount,
+      droppedRules: droppedRuleCount,
+      warnings: warnings.length
+    }));
+  })();
 
   return config;
 

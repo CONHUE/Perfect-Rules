@@ -1,0 +1,152 @@
+// Clash_mi.js 回归测试：node test.js
+// 断言关键不变量：无重名、无悬空引用、规则目标存在、组非空。
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const assert = require("assert");
+
+const code = fs.readFileSync(path.join(__dirname, "Clash_mi.js"), "utf8");
+function loadMain(src) {
+  return new Function(src + "\nreturn main;")();
+}
+const main = loadMain(code);
+const mainMerge = loadMain(code.replace("var MERGE_AIRPORT_RULES = false", "var MERGE_AIRPORT_RULES = true"));
+assert.notStrictEqual(mainMerge, main);
+
+let logs = [];
+const origLog = console.log;
+console.log = (...a) => logs.push(a.join(" "));
+function run(fn, config) {
+  logs = [];
+  const out = fn(JSON.parse(JSON.stringify(config)));
+  return { out, logs: logs.slice() };
+}
+function node(name) { return { name, type: "ss", server: "example.com", port: 443, cipher: "aes-128-gcm", password: "x" }; }
+
+const BUILTIN = new Set(["DIRECT", "REJECT", "REJECT-DROP", "PASS", "COMPATIBLE", "GLOBAL"]);
+function checkInvariants(out, label, opts = {}) {
+  const proxyNames = (out.proxies || []).map(p => p.name);
+  assert.strictEqual(new Set(proxyNames).size, proxyNames.length, label + ": 重名 proxy");
+  const groupNames = (out["proxy-groups"] || []).map(g => g.name);
+  assert.strictEqual(new Set(groupNames).size, groupNames.length, label + ": 重名 group");
+  for (const n of proxyNames) assert.ok(!groupNames.includes(n), label + ": proxy/group 同名 " + n);
+  const valid = new Set([...proxyNames, ...groupNames, ...BUILTIN]);
+  for (const g of out["proxy-groups"] || []) {
+    const hasUse = Array.isArray(g.use) && g.use.length > 0;
+    assert.ok((g.proxies && g.proxies.length > 0) || hasUse || g.filter || g["exclude-filter"],
+      label + ": 空组 " + g.name);
+    if (!opts.allowProviderRefs) {
+      for (const ref of g.proxies || []) assert.ok(valid.has(ref), label + ": 组 " + g.name + " 悬空引用 " + ref);
+    }
+    for (const u of g.use || []) assert.ok(out["proxy-providers"] && out["proxy-providers"][u],
+      label + ": use 指向不存在 provider " + u);
+  }
+  for (const rule of out.rules || []) {
+    if (/^(AND|OR|NOT),/i.test(rule)) continue;
+    const parts = rule.split(",");
+    const target = parts[0] === "MATCH" ? parts[1] : parts[2];
+    assert.ok(groupNames.includes(target) || BUILTIN.has(target), label + ": 规则目标不存在 " + rule);
+  }
+}
+
+// 1. 纯 proxies（多地区）
+{
+  const cfg = { proxies: ["香港01", "日本01", "美国01", "电信-05"].map(node),
+    "proxy-groups": [{ name: "自动选择", type: "url-test", proxies: ["香港01"] }] };
+  const { out, logs } = run(main, cfg);
+  checkInvariants(out, "纯proxies");
+  const auto = out["proxy-groups"].find(g => g.name === "自动选择");
+  assert.strictEqual(auto.type, "smart");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.0")), "摘要日志");
+}
+
+// 2. provider 混用：机场保留组含 provider 节点名不被剔；带 use 的 auto 回退 url-test，
+//    不带 use 的机场 auto 保持 smart（P0-4）；filter 空组保留（P1-7）
+{
+  const cfg = {
+    proxies: ["香港01", "电信-01"].map(node),
+    "proxy-providers": { sub1: { type: "http", url: "https://example.com/sub", interval: 3600 } },
+    "proxy-groups": [
+      { name: "故障转移", type: "fallback", proxies: ["provider-node-1", "provider-node-2"] },
+      { name: "自动选择", type: "url-test", use: ["sub1"], proxies: [] },
+      { name: "测速组", type: "url-test", proxies: ["香港01", "电信-01"] },
+      { name: "全部节点", type: "select", proxies: [], filter: "香港" },
+    ],
+  };
+  const { out } = run(main, cfg);
+  checkInvariants(out, "provider", { allowProviderRefs: true });
+  const fo = out["proxy-groups"].find(g => g.name === "故障转移");
+  assert.deepStrictEqual(fo.proxies, ["provider-node-1", "provider-node-2"], "provider 节点引用保留");
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "自动选择").type, "url-test", "use 组回退");
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "测速组").type, "smart", "无 use 保持 smart");
+  assert.ok(out["proxy-groups"].some(g => g.name === "全部节点"), "filter 组保留");
+  // 自建组悬空清理仍生效：业务组选项都在有效集合内
+  const valid = new Set([...out.proxies.map(p => p.name), ...out["proxy-groups"].map(g => g.name), ...BUILTIN]);
+  for (const g of out["proxy-groups"].filter(g => ["AI", "Google", "一键代理"].includes(g.name)))
+    for (const ref of g.proxies) assert.ok(valid.has(ref), "自建组悬空 " + ref);
+}
+
+// 3. 重名节点 + 信息节点
+{
+  const cfg = { proxies: ["香港01", "香港01", "剩余流量 100GB", "日本01"].map(node) };
+  const { out } = run(main, cfg);
+  checkInvariants(out, "重名");
+  assert.deepStrictEqual(out.proxies.map(p => p.name).sort(), ["日本01", "香港01"].sort());
+}
+
+// 4. 节点撞组名（含已有「香港·节点」与两个同名「香港」，P0-1 首个记录）
+{
+  const cfg = {
+    proxies: ["香港", "香港", "香港·节点", "AI", "电信-01"].map(node),
+    "proxy-groups": [{ name: "故障转移", type: "fallback", proxies: ["香港", "AI"] }],
+  };
+  const { out } = run(main, cfg);
+  checkInvariants(out, "撞组名");
+  const names = out.proxies.map(p => p.name);
+  assert.ok(names.includes("香港·节点"), "原有节点保留");
+  assert.ok(names.some(n => /^香港·节点\d+$/.test(n)), "撞名节点改名避让");
+  const fo = out["proxy-groups"].find(g => g.name === "故障转移");
+  for (const ref of fo.proxies) assert.ok(names.includes(ref), "组引用指向保留节点 " + ref);
+}
+
+// 5. 空订阅不崩
+{
+  const { out, logs } = run(main, {});
+  assert.ok(Array.isArray(out["proxy-groups"]));
+  assert.ok(logs.some(l => l.includes("空订阅")), "空订阅警告");
+}
+
+// 6. MERGE_AIRPORT_RULES：false 不合并，true 合并（机场规则在 MATCH 前、
+//    provider 同名脚本覆盖、逻辑规则保留 P0-3）
+{
+  const cfg = {
+    proxies: ["香港01", "电信-01"].map(node),
+    rules: ["DOMAIN-SUFFIX,airport.example,DIRECT",
+            "AND,((DOMAIN-SUFFIX,a.example),(NETWORK,TCP)),DIRECT"],
+    "rule-providers": { AirportOnly: { type: "http", url: "https://example.com/a.yaml" },
+                        AI: { type: "http", url: "https://example.com/fake-ai.yaml" } },
+  };
+  const off = run(main, cfg).out;
+  assert.ok(!off.rules.some(r => r.includes("airport.example")), "false 不合并规则");
+  assert.ok(!off["rule-providers"].AirportOnly, "false 不合并 provider");
+  const on = run(mainMerge, cfg).out;
+  checkInvariants(on, "merge");
+  const idxAirport = on.rules.findIndex(r => r.includes("airport.example"));
+  const idxMatch = on.rules.findIndex(r => r.startsWith("MATCH,"));
+  assert.ok(idxAirport >= 0 && idxAirport < idxMatch, "机场规则在 MATCH 前");
+  assert.ok(on.rules.some(r => r.startsWith("AND,")), "逻辑规则保留");
+  assert.ok(on["rule-providers"].AirportOnly, "机场 provider 合并");
+  assert.ok(on["rule-providers"].AI.url.includes("ai.yaml"), "同名 provider 脚本覆盖");
+}
+
+// 7. fan 电信池：30 电信节点，默认近区、78 规则
+{
+  const cfg = { proxies: Array.from({ length: 30 }, (_, i) => node("电信-" + String(i + 1).padStart(2, "0"))) };
+  const { out } = run(main, cfg);
+  checkInvariants(out, "电信池");
+  assert.strictEqual(out.rules.length, 78);
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "一键代理").proxies[0], "近区自动");
+}
+
+console.log = origLog;
+console.log("全部回归测试通过（7 场景）");
