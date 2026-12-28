@@ -196,8 +196,8 @@ function main(config) {
 
       "geolocation-!cn": [
 
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
+        "https://cloudflare-dns.com/dns-query",
+        "https://dns.google/dns-query"
 
       ]
 
@@ -217,16 +217,16 @@ function main(config) {
 
     ],
 
-    // No fallback/fallback-filter (2026-12-28): nameserver,
-    // nameserver-policy (cn/private/geolocation-!cn), proxy-server
-    // and direct all resolve via the same Ali/Tencent DoH pair, so
-    // a fallback group pointing at the same servers only issued
-    // parallel duplicate queries for google/youtube/github etc.
-    // (doh.pub cancels + fallback-filter.geosite deprecation in
-    // the 2026-12-28 log). mihomo docs: nameserver-policy takes
-    // priority over nameserver/fallback; fake-ip mode means the
-    // answer only feeds routing, real resolution happens at the
-    // proxy node. Removing fallback changes no resolver choice.
+    // No fallback/fallback-filter (2026-12-28, kept removed
+    // 2026-12-29): foreign domains resolve via geolocation-!cn
+    // policy (Cloudflare/Google DoH, author original restored
+    // 2026-12-29 per fan); fallback pointed at the same foreign
+    // pair and only issued parallel duplicate queries for
+    // google/youtube/github etc. (doh.pub cancels +
+    // fallback-filter.geosite deprecation in the 2026-12-28 log).
+    // mihomo docs: nameserver-policy takes priority over
+    // nameserver/fallback; fake-ip mode means the answer only
+    // feeds routing, real resolution happens at the proxy node.
 
   };
 
