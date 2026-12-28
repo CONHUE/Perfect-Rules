@@ -3,6 +3,7 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.9.0 collectdata 开启试一周 + 图标统一 QX-icons + 空订阅提示组
   //   1.8.5 Muse 图标链接大小写修正（Claude-uni-v2）
   //   1.8.4 Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
 //   1.8.3 Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
@@ -47,7 +48,7 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.5";
+  var SCRIPT_VERSION = "1.9.0";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
@@ -79,9 +80,10 @@ function main(config) {
     if (USE_SMART && !forceUrlTest) {
       group.type = "smart";
       group["uselightgbm"] = true;
-      // collectdata writes a training CSV (up to ~100MB upstream);
-      // leave it off on a phone.
-      group["collectdata"] = false;
+      // collectdata 2026-12-29 fan 批准开启试一周：LightGBM 才有
+      // 训练数据真学习选节点；代价写训练 CSV（上游可达 ~100MB）
+      // 耗电写盘。试一周对比断流/延迟，不行改回 false。
+      group["collectdata"] = true;
       group.interval = 300;
       group.lazy = true;
     } else {
@@ -394,7 +396,7 @@ function main(config) {
   var reservedGroupNames = {};
   ["一键代理","国内直连","AI","YouTube","Google","手动选择","GitHub","网络检测",
    "Netflix","Spotify","Steam","Telegram","TikTok","Apple","Microsoft","媒体",
-   "Muse","近区自动","自动选择","香港","台湾","日本","新加坡","韩国","美国",
+   "Muse","⚠️订阅为空","近区自动","自动选择","香港","台湾","日本","新加坡","韩国","美国",
    "加拿大","英国","德国","法国","荷兰","澳大利亚","印度","俄罗斯","巴西",
    "土耳其","阿联酋","南非","西班牙","意大利","波兰","瑞士","瑞典","芬兰",
    "其他地区","DIRECT","REJECT","GLOBAL"].forEach(function (n) { reservedGroupNames[n] = true; });
@@ -450,34 +452,39 @@ function main(config) {
 
   var iconBaseURL =
     RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/icons/";
+  // 图标统一 QX-icons 同源（2026-12-29，chenran71ran-oss/QX-icons
+  // icons/clash/universal/*-uni-v2.png，逐个实测 200）；QX 无对应
+  // 的组（Steam/Apple/Microsoft/国内直连/地区国旗）保留旧图标。
+  var qxIconBaseURL =
+    "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/";
 
   var groupIcons = {
 
-    "一键代理": "Proxy.png",
+    "一键代理": qxIconBaseURL + "GlobalSpeed-uni-v2.png",
 
     "国内直连": "China.png",
 
-    "AI": "AI.png",
+    "AI": qxIconBaseURL + "ChatGPT-uni-v2.png",
 
-    "YouTube": "YouTube.png",
+    "YouTube": qxIconBaseURL + "YouTube-uni-v2.png",
 
-    "Google": "Google.png",
+    "Google": qxIconBaseURL + "Google-uni-v2.png",
 
-    "手动选择": "Proxy.png",
+    "手动选择": qxIconBaseURL + "GlobalSpeed-uni-v2.png",
 
-    "GitHub": "GitHub.png",
+    "GitHub": qxIconBaseURL + "GitHub-uni-v2.png",
 
-    "网络检测": "Network-test.png",
+    "网络检测": qxIconBaseURL + "Speedtest-uni-v2.png",
 
-    "Netflix": "Netflix.png",
+    "Netflix": qxIconBaseURL + "Netflix-uni-v2.png",
 
-    "Spotify": "Spotify.png",
+    "Spotify": qxIconBaseURL + "Spotify-uni-v2.png",
 
     "Steam": "Steam.png",
 
-    "Telegram": "Telegram.png",
+    "Telegram": qxIconBaseURL + "Telegram-uni-v2.png",
 
-    "TikTok": "TikTok.png",
+    "TikTok": qxIconBaseURL + "TikTok-uni-v2.png",
 
     "Apple": "Apple.png",
 
@@ -501,11 +508,11 @@ function main(config) {
 
     "其他地区": "Other.png",
 
-    "近区自动": "Proxy.png",
+    "近区自动": qxIconBaseURL + "GlobalSpeed-uni-v2.png",
 
-    "自动选择": "Proxy.png",
+    "自动选择": qxIconBaseURL + "Speedtest-uni-v2.png",
 
-    "媒体": "Other.png",
+    "媒体": qxIconBaseURL + "Emby-uni-v2.png",
 
     "Muse": CLAUDE_ICON_URL,
 
@@ -1289,9 +1296,17 @@ function main(config) {
   // 完全覆盖订阅组：此处赋值即全部组，订阅原有组无一保留。
   // ================================================================
 
+  // 空订阅提示组：无节点且无 provider 时置顶显示，防静默全直连
+  // 用户无感知；只作提示（DIRECT），不参与规则目标。
+  var emptyWarningGroup = (proxyNames.length === 0 && !hasProviders)
+    ? [{ "name": "⚠️订阅为空", "type": "select", "proxies": ["DIRECT"] }]
+    : [];
+
   config["proxy-groups"] =
 
-    [mainSelector, manualGroup]
+    emptyWarningGroup
+
+      .concat([mainSelector, manualGroup])
 
       .concat(nearGroup ? [nearGroup] : [])
 

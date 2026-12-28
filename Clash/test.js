@@ -58,10 +58,14 @@ function checkInvariants(out, label, opts = {}) {
   checkInvariants(out, "纯proxies");
   const auto = out["proxy-groups"].find(g => g.name === "自动选择");
   assert.strictEqual(auto.type, "smart");
+  assert.strictEqual(auto.collectdata, true, "collectdata 试一周开启");
+  assert.strictEqual(auto.uselightgbm, true);
+  for (const g of out["proxy-groups"].filter(g => ["AI","YouTube","Google","GitHub","Netflix","Spotify","Telegram","TikTok","Muse","媒体","网络检测","一键代理"].includes(g.name)))
+    assert.ok(g.icon && g.icon.includes("QX-icons"), "QX 图标 " + g.name + " " + g.icon);
   assert.deepStrictEqual(auto.proxies, ["香港01", "日本01", "美国01", "电信-05"],
     "自动选择为脚本自建组，含全部节点而非机场组对象");
   assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.5")), "摘要日志");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.9.0")), "摘要日志");
 }
 
 // 2. provider 混用 + 完全覆盖：机场组（故障转移/测速组/全部节点/机场自动组）
@@ -121,6 +125,8 @@ function checkInvariants(out, label, opts = {}) {
   const { out, logs } = run(main, {});
   assert.ok(Array.isArray(out["proxy-groups"]));
   assert.ok(logs.some(l => l.includes("空订阅")), "空订阅警告");
+  assert.strictEqual(out["proxy-groups"][0].name, "⚠️订阅为空", "空订阅提示组置顶");
+  checkInvariants(out, "空订阅");
 }
 
 // 6. MERGE_AIRPORT_RULES：false 不合并，true 合并（机场规则在 MATCH 前、
