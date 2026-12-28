@@ -34,7 +34,8 @@ function main(config) {
   var USER_ADS_DOMAINS = ["adservice.google.com"];
   // ================================================================
 
-  // Smart 内核开关：true=smart 组（仅 vernesong 内核），false=url-test 通用回滚。
+  // Smart 内核开关：true=smart 组（仅 vernesong 内核，fan 内核支持故默认开），
+  // false=url-test 通用回滚。不支持 smart 的内核请改 false。
 
   var USE_SMART = true;
 
@@ -50,8 +51,8 @@ function main(config) {
       // collectdata writes a training CSV (up to ~100MB upstream);
       // leave it off on a phone.
       group["collectdata"] = false;
-      delete group.interval;
-      delete group.lazy;
+      group.interval = 300;
+      group.lazy = true;
     } else {
       group.type = "url-test";
       group.interval = 300;
@@ -80,6 +81,7 @@ function main(config) {
 
   config["allow-lan"] = false;
 
+  // strict 为 fan 批准值（断流修复三项之一）保留；纯手机端可改 off 省电。
   config["find-process-mode"] = "strict";
 
   config["keep-alive-interval"] = 60;
@@ -89,6 +91,8 @@ function main(config) {
   config["disable-keep-alive"] = false;
 
   // 业务规则集是单行 GEOSITE，geosite.dat 没下到就静默落 MATCH，故指镜像每日更新。
+  // jsdelivr 在 fan 场景已验可用保留；不稳定地区可换镜像（rule-providers 加 proxy
+  // 字段有循环依赖风险，未采用）。
   config["geo-auto-update"] = true;
 
   config["geo-update-interval"] = 24;
@@ -119,6 +123,8 @@ function main(config) {
 
     "enable": true,
 
+    // 0.0.0.0:53 配合 allow-lan=false + TUN dns-hijack 在手机场景可用；
+    // 改 127.0.0.1 可能影响 hijack 转发，未实测故保留。
     "listen": "0.0.0.0:53",
 
     "prefer-h3": false,
@@ -344,6 +350,40 @@ function main(config) {
     return /剩余|到期|过期|已用|总流量|官网|订阅地址|更新订阅|公告|客服|加群|网址|expire|traffic|remaining|official\s*site/i.test(String(name));
   }
 
+  // proxy-providers：节点由内核运行时载入，脚本枚举不到；有 provider 时
+  // 保留机场 auto 组、自动/手动组用 use 引用 provider，不创建空组。
+  var proxyProviders = (config["proxy-providers"] && typeof config["proxy-providers"] === "object")
+    ? Object.keys(config["proxy-providers"]) : [];
+  var hasProviders = proxyProviders.length > 0;
+
+  // 节点名与组名冲突（节点叫香港/AI/媒体等）：mihomo 不允许 proxy 与 group
+  // 同名，节点加后缀重命名（组名是规则引用目标，改组影响更大）。
+  var reservedGroupNames = {};
+  ["一键代理","国内直连","AI","YouTube","Google","手动选择","GitHub","网络检测",
+   "Netflix","Spotify","Steam","Telegram","TikTok","Apple","Microsoft","媒体",
+   "Muse","近区自动","自动选择","香港","台湾","日本","新加坡","韩国","美国",
+   "加拿大","英国","德国","法国","荷兰","澳大利亚","印度","俄罗斯","巴西",
+   "土耳其","阿联酋","南非","西班牙","意大利","波兰","瑞士","瑞典","芬兰",
+   "其他地区","DIRECT","REJECT","GLOBAL"].forEach(function (n) { reservedGroupNames[n] = true; });
+  var renamedNodes = {};
+  originalProxies.forEach(function (proxy) {
+    if (proxy && proxy.name && reservedGroupNames[proxy.name] && !isInfoNode(proxy.name)) {
+      var renamed = proxy.name + "·节点";
+      var suffix = 2;
+      while (reservedGroupNames[renamed]) { renamed = proxy.name + "·节点" + suffix; suffix++; }
+      renamedNodes[proxy.name] = renamed;
+      proxy.name = renamed;
+    }
+  });
+  // 机场组里引用旧节点名的同步改名（组名本身不动）。
+  if (Object.keys(renamedNodes).length > 0 && Array.isArray(config["proxy-groups"])) {
+    config["proxy-groups"].forEach(function (gr) {
+      if (gr && Array.isArray(gr.proxies)) {
+        gr.proxies = gr.proxies.map(function (nm) { return renamedNodes[nm] || nm; });
+      }
+    });
+  }
+
   var proxyNames = [];
 
   originalProxies.forEach(function(proxy) {
@@ -355,16 +395,17 @@ function main(config) {
 
   });
 
-  // 重名节点去重（保留第一个）：mihomo 拒绝重名 proxy，通用订阅常见。
+  // 重名去重 + 信息节点剔除：信息节点不进 proxies（GLOBAL 也就不会含它），
+  // 同名时真实节点优先、不被信息节点挤掉。mihomo 拒绝重名 proxy。
   var seenProxy = {};
   config["proxies"] = originalProxies.filter(function (proxy) {
-    if (!proxy || !proxy.name || seenProxy[proxy.name]) return false;
+    if (!proxy || !proxy.name || isInfoNode(proxy.name) || seenProxy[proxy.name]) return false;
     seenProxy[proxy.name] = true;
     return true;
   });
 
-  if (proxyNames.length === 0 && typeof console !== "undefined" && console.log) {
-    console.log("[Clash_mi] 警告：订阅无可用节点（空订阅或仅 proxy-providers），流量将全部直连，请检查订阅。");
+  if (proxyNames.length === 0 && !hasProviders && typeof console !== "undefined" && console.log) {
+    console.log("[Clash_mi] 警告：订阅无可用节点（空订阅），流量将全部直连，请检查订阅。");
   }
 
   // ================================================================
@@ -433,6 +474,8 @@ function main(config) {
     "其他地区": "Other.png",
 
     "近区自动": "Proxy.png",
+
+    "自动选择": "Proxy.png",
 
     "媒体": "Other.png",
 
@@ -954,10 +997,24 @@ function main(config) {
 
     }
 
-    group.proxies =
-      proxyNames.slice();
+    if (hasProviders) {
+      // 有 proxy-providers 时保留机场 auto 组的 proxies/use/filter，
+      // provider 节点脚本枚举不到，覆盖会丢节点。
+    } else {
+      group.proxies =
+        proxyNames.slice();
+      // 覆盖时清理 provider/过滤残留字段，防冲突。
+      delete group["use"];
+      delete group["filter"];
+      delete group["exclude-filter"];
+    }
 
     applyAutoSelection(group);
+
+    if (!group["icon"]) {
+      var autoIcon = getGroupIcon(group.name) || getGroupIcon("自动选择");
+      if (autoIcon) group["icon"] = autoIcon;
+    }
 
     delete group["disable-udp"];
 
@@ -966,14 +1023,14 @@ function main(config) {
   });
 
   // ================================================================
-  // 19. Remote Rule Provider base URL
+  // 18. Remote Rule Provider base URL
   // ================================================================
 
   var ruleBaseURL =
     "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/";
 
   // ================================================================
-  // 20. Rule Provider factory
+  // 19. Rule Provider factory
   // ================================================================
 
   function createRuleProvider(filename) {
@@ -997,7 +1054,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 21. Remote Rule Providers
+  // 20. Remote Rule Providers
   //
   // GitHub repository:
   //
@@ -1046,7 +1103,7 @@ function main(config) {
   };
 
   // ================================================================
-  // 22. Region detection
+  // 21. Region detection
   // ================================================================
 
   var regionPatterns = {
@@ -1173,7 +1230,7 @@ function main(config) {
 
       /United\s*States/i,
 
-      /America/i,
+      /^(?!.*\bsouth\b).*america/i,
 
       /Los\s*Angeles/i,
 
@@ -1243,7 +1300,7 @@ function main(config) {
 
     "波兰": [/🇵🇱/, /波兰/i, /(^|[^A-Za-z])PL([^A-Za-z]|$)/i, /Poland/i, /Warsaw/i],
 
-    "瑞士": [/🇨🇭/, /瑞士/i, /(^|[^A-Za-z])CH([^A-Za-z]|$)/i, /Switzerland/i, /Zurich/i],
+    "瑞士": [/🇨🇭/, /瑞士/i, /(^|[^A-Za-z])CH(?![0-9A-Za-z])/i, /Switzerland/i, /Zurich/i],
 
     "瑞典": [/🇸🇪/, /瑞典/i, /(^|[^A-Za-z])SE([^A-Za-z]|$)/i, /Sweden/i, /Stockholm/i],
 
@@ -1281,7 +1338,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 23. Build region node lists
+  // 22. Build region node lists
   // ================================================================
 
   var regionNodes = { "其他地区": [] };
@@ -1312,7 +1369,7 @@ function main(config) {
   });
 
   // ================================================================
-  // 24. Region order
+  // 23. Region order
   // ================================================================
 
   var regionOrder = [
@@ -1370,7 +1427,7 @@ function main(config) {
   ];
 
   // ================================================================
-  // 25. Create region auto groups (smart / URL-Test)
+  // 24. Create region auto groups (smart / URL-Test)
   // ================================================================
 
   var regionGroups = [];
@@ -1421,7 +1478,7 @@ function main(config) {
     });
 
   // ================================================================
-  // 26. Domestic Direct
+  // 25. Domestic Direct
   // ================================================================
 
   var domesticDirectGroup = {
@@ -1449,7 +1506,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 27. One-click Proxy
+  // 26. One-click Proxy
   // ================================================================
 
   var mainSelector = {
@@ -1473,7 +1530,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 28. Service groups
+  // 27. Service groups
   // ================================================================
 
   var autoGroupName = null;
@@ -1482,7 +1539,12 @@ function main(config) {
   });
   if (!autoGroupName) {
     autoGroupName = "自动选择";
-    preservedGroups.unshift(applyAutoSelection({ "name": autoGroupName, "proxies": proxyNames.slice() }));
+    var createdAuto = { "name": autoGroupName, "proxies": proxyNames.slice() };
+    if (hasProviders) createdAuto["use"] = proxyProviders.slice();
+    applyAutoSelection(createdAuto);
+    var createdAutoIcon = getGroupIcon(autoGroupName);
+    if (createdAutoIcon) createdAuto["icon"] = createdAutoIcon;
+    preservedGroups.unshift(createdAuto);
   }
 
   // 近区池：港台日新韩节点 + 无地区名的优选/运营商命名节点（入口在近区）。
@@ -1584,6 +1646,8 @@ function main(config) {
 
   };
 
+  if (hasProviders) manualGroup["use"] = proxyProviders.slice();
+
   var manualIcon = getGroupIcon("手动选择");
 
   if (manualIcon) manualGroup["icon"] = manualIcon;
@@ -1629,7 +1693,7 @@ function main(config) {
   ];
 
   // ================================================================
-  // 29. Network Test
+  // 28. Network Test
   //
   // 网络检测跟一键代理（MATCH 兜底组），测的才是实际出口。
   // ================================================================
@@ -1661,7 +1725,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 30. 组显示顺序（借鉴 AkiraNyx/clash-party-override 总入口置顶、
+  // 29. 组显示顺序（借鉴 AkiraNyx/clash-party-override 总入口置顶、
   // wchiway/mihomo-proxy 服务组与地区组分开）：入口>业务>地区>工具，
   // 机场保留组最后。只改顺序，不改默认/选项/规则。
   // ================================================================
@@ -1707,7 +1771,7 @@ function main(config) {
       .concat(preservedRest);
 
   // ================================================================
-  // 31. Routing rules（YouTube 必须在 Google 前；显式域名打底防
+  // 30. Routing rules（YouTube 必须在 Google 前；显式域名打底防
   // GEOSITE 数据未下到时静默落 MATCH，规则集作长尾）
   // ================================================================
 
@@ -1764,6 +1828,10 @@ function main(config) {
 
     "RULE-SET,AI,AI",
 
+    // 固定出口域名（顶部配置区），精确 DOMAIN 须在 google.com 后缀前，
+    // 放在 YouTube 段之前更保险（accounts/myaccount 不命中 AI/YouTube 规则）。
+    "__USER_FIXED_EXIT__",
+
     // --------------------------------------------------------------
     // YouTube
     //
@@ -1780,12 +1848,10 @@ function main(config) {
 
     "DOMAIN-SUFFIX,youtube-nocookie.com,YouTube",
 
+    // ggpht 是 YouTube 头像/图片域名，走 YouTube 组保留（部分 Google 图片同域，可接受）。
     "DOMAIN-SUFFIX,ggpht.com,YouTube",
 
     "RULE-SET,YouTube,YouTube",
-
-    // 固定出口域名（顶部配置区），精确 DOMAIN 须在 google.com 后缀前。
-    "__USER_FIXED_EXIT__",
 
     // --------------------------------------------------------------
     // Google
@@ -1942,7 +2008,7 @@ function main(config) {
   }, []);
 
   // ================================================================
-  // 31.5 清悬空引用：组选项/规则指向已不存在的组时剔除，迭代至稳定，
+  // 30.5 清悬空引用：组选项/规则指向已不存在的组时剔除，迭代至稳定，
   // 防 mihomo 整份配置加载失败（MATCH 除外由规则过滤逻辑保留目标校验）。
   // ================================================================
 
@@ -1967,7 +2033,9 @@ function main(config) {
     });
 
     var keptGroups = config["proxy-groups"].filter(function (gr) {
-      return gr && (!Array.isArray(gr.proxies) || gr.proxies.length > 0);
+      // 有 use（proxy-providers）的组即使 proxies 为空也保留，节点运行时载入。
+      return gr && (!Array.isArray(gr.proxies) || gr.proxies.length > 0 ||
+        (Array.isArray(gr["use"]) && gr["use"].length > 0));
     });
     if (keptGroups.length !== config["proxy-groups"].length) {
       config["proxy-groups"] = keptGroups;
@@ -1987,6 +2055,8 @@ function main(config) {
       // Target is parts[1] for MATCH, parts[2] for all other rule
       // types (IP-CIDR / GEOIP rules carry a trailing ",no-resolve",
       // so the last element is NOT the target).
+      // 注意：AND/OR/NOT 逻辑规则目标不在 parts[2]，本脚本无此类规则；
+      // 扩展逻辑规则时需在此单独解析。
       var target = parts[0] === "MATCH" ? parts[1] : parts[2];
       if (!target) return true;
       return !!validGroupNames[target];
@@ -1994,7 +2064,7 @@ function main(config) {
   }
 
   // ================================================================
-  // 32. Return generated config
+  // 31. Return generated config
   // ================================================================
 
   return config;
