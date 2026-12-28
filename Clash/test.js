@@ -57,7 +57,7 @@ function checkInvariants(out, label, opts = {}) {
   checkInvariants(out, "纯proxies");
   const auto = out["proxy-groups"].find(g => g.name === "自动选择");
   assert.strictEqual(auto.type, "smart");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.0")), "摘要日志");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.1")), "摘要日志");
 }
 
 // 2. provider 混用：机场保留组含 provider 节点名不被剔；带 use 的 auto 回退 url-test，
@@ -122,7 +122,8 @@ function checkInvariants(out, label, opts = {}) {
   const cfg = {
     proxies: ["香港01", "电信-01"].map(node),
     rules: ["DOMAIN-SUFFIX,airport.example,DIRECT",
-            "AND,((DOMAIN-SUFFIX,a.example),(NETWORK,TCP)),DIRECT"],
+            "AND,((DOMAIN-SUFFIX,a.example),(NETWORK,TCP)),DIRECT",
+            "MATCH,DIRECT"],
     "rule-providers": { AirportOnly: { type: "http", url: "https://example.com/a.yaml" },
                         AI: { type: "http", url: "https://example.com/fake-ai.yaml" } },
   };
@@ -135,6 +136,8 @@ function checkInvariants(out, label, opts = {}) {
   const idxMatch = on.rules.findIndex(r => r.startsWith("MATCH,"));
   assert.ok(idxAirport >= 0 && idxAirport < idxMatch, "机场规则在 MATCH 前");
   assert.ok(on.rules.some(r => r.startsWith("AND,")), "逻辑规则保留");
+  assert.deepStrictEqual(on.rules.filter(r => /^MATCH,/i.test(r)), ["MATCH,一键代理"],
+    "机场 MATCH 被过滤，只剩脚本 MATCH");
   assert.ok(on["rule-providers"].AirportOnly, "机场 provider 合并");
   assert.ok(on["rule-providers"].AI.url.includes("ai.yaml"), "同名 provider 脚本覆盖");
 }
@@ -174,7 +177,7 @@ const gStrict = loadMain(genericCode.replace(
   assert.strictEqual(out.tun.stack, "mixed");
   assert.strictEqual(out.ntp["write-to-system"], false);
   assert.ok(!out.rules.some(r => r.includes("conhue")), "通用版无个人域名");
-  const summary = logs.find(l => l.includes("1.8.0-generic"));
+  const summary = logs.find(l => l.includes("1.8.1-generic"));
   assert.ok(summary && summary.includes('"smart":false') && summary.includes('"mergeAirportRules":false')
     && summary.includes('"platform":"mobile"'), "摘要日志字段");
 }
@@ -249,5 +252,62 @@ const gStrict = loadMain(genericCode.replace(
   for (const g of out["proxy-groups"]) assert.ok(!("icon" in g), "无 icon 字段 " + g.name);
 }
 
+// G8. provider filter 短缩写误匹配（1.8.1）：两字母缩写加边界后
+//     Russia/Finland/China/United/Sweden/Seoul 不误判，US-01/HK 正确命中。
+//     filter 为 Go regexp 语法，JS 侧去掉 (?i) 前缀用 i 标志等价验证。
+{
+  const cfg = { "proxy-providers": { sub1: { type: "http", url: "https://example.com/sub", interval: 3600 } } };
+  const on = run(gProviderRegion, cfg).out;
+  const filterOf = name => {
+    const g = on["proxy-groups"].find(x => x.name === name);
+    assert.ok(g && g.filter, "组有 filter: " + name);
+    assert.ok(!g.filter.includes("(?!)") && !g.filter.includes("(?="), "filter 无 lookahead: " + name);
+    return new RegExp(g.filter.replace(/^\(\?i\)/, ""), "i");
+  };
+  const noMatch = [
+    ["Russia-01", "美国"], ["Russia-01", "澳大利亚"],
+    ["Finland-01", "印度"], ["Finland-01", "荷兰"],
+    ["China-01", "印度"], ["China-01", "瑞士"],
+    ["United-01", "意大利"], ["Sweden-01", "德国"],
+    ["Seoul-01", "瑞典"], ["Australia-01", "美国"],
+    ["Australia-01", "土耳其"], ["Singapore-01", "印度"],
+    ["Cyprus-01", "美国"], ["British-01", "意大利"],
+    ["Denmark-01", "德国"], ["Czech-01", "瑞士"],
+    ["Saudi-01", "澳大利亚"], ["Austria-01", "澳大利亚"],
+  ];
+  for (const [nodeName, region] of noMatch)
+    assert.ok(!filterOf(region).test(nodeName), nodeName + " 不应误判 " + region);
+  const yesMatch = [
+    ["US-01", "美国"], ["US01", "美国"], ["HK-01", "香港"], ["HK01", "香港"],
+    ["Russia-01", "俄罗斯"], ["Finland-01", "芬兰"], ["Sweden-01", "瑞典"],
+    ["Seoul-01", "韩国"], ["Singapore-01", "新加坡"], ["Australia-01", "澳大利亚"],
+    ["[DE] Frankfurt", "德国"], ["JP-Tokyo", "日本"],
+  ];
+  for (const [nodeName, region] of yesMatch)
+    assert.ok(filterOf(region).test(nodeName), nodeName + " 应命中 " + region);
+  // 近区 filter 与地区 filter 共用同一生成函数：同样防误判
+  const near = filterOf("近区自动");
+  assert.ok(near.test("HK-01") && near.test("Seoul-01"), "近区命中港/韩");
+  assert.ok(!near.test("Russia-01") && !near.test("Finland-01"), "近区不误判");
+}
+
+// G9. 通用版合并机场规则同样过滤机场 MATCH；两版 Muse 图标常量值不变
+{
+  const gMerge = loadMain(genericCode.replace(
+    "var MERGE_AIRPORT_RULES = false", "var MERGE_AIRPORT_RULES = true"));
+  const cfg = {
+    proxies: ["香港01"].map(node),
+    rules: ["DOMAIN-SUFFIX,airport.example,DIRECT", "MATCH,DIRECT"],
+  };
+  const on = run(gMerge, cfg).out;
+  assert.deepStrictEqual(on.rules.filter(r => /^MATCH,/i.test(r)), ["MATCH,一键代理"],
+    "通用版机场 MATCH 被过滤");
+  const claudeIcon = "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png";
+  assert.strictEqual(run(main, { proxies: ["香港01"].map(node) }).out["proxy-groups"]
+    .find(g => g.name === "Muse").icon, claudeIcon, "个人版 Muse 图标不变");
+  assert.strictEqual(run(gMain, { proxies: ["香港01"].map(node) }).out["proxy-groups"]
+    .find(g => g.name === "Muse").icon, claudeIcon, "通用版 Muse 图标不变");
+}
+
 console.log = origLog;
-console.log("全部回归测试通过（个人版 7 场景 + 通用版 7 场景）");
+console.log("全部回归测试通过（个人版 7 场景 + 通用版 9 场景）");

@@ -3,6 +3,7 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.1 评审收尾：合并机场规则过滤机场 MATCH、Muse 图标抽常量
   //   1.8.0 完美化：P0 边界四项、摘要日志+校验、回归测试、机场规则合并开关
   //   1.7.x 通用化：用户自定义区、provider 兼容、地区正则防误判、组排序
   //   1.7   smart 组（vernesong 内核）+ 近区优选 + 显式域名规则打底
@@ -42,10 +43,14 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.0";
+  var SCRIPT_VERSION = "1.8.1";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
+  // Muse 图标走 jsdelivr npm 路径（非 gh），由镜像基址派生跟随换镜像；
+  // 若镜像不是 jsdelivr 兼容结构，单独改这一行。
+  var CLAUDE_ICON_URL = RULE_MIRROR_BASE.replace(/gh\/$/, "") +
+    "npm/@lobehub/icons-static-png@latest/light/claude.png";
 
   // 合并开关用：先存机场原始规则，覆盖前捕获。
   var airportRules = Array.isArray(config["rules"]) ? config["rules"].slice() : [];
@@ -511,7 +516,7 @@ function main(config) {
 
     "媒体": "Other.png",
 
-    "Muse": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png",
+    "Muse": CLAUDE_ICON_URL,
 
     "德国": "Other.png",
 
@@ -2046,14 +2051,18 @@ function main(config) {
   }, []);
 
   // 机场规则合并（开关默认关）：追加在脚本规则之后、MATCH 之前
-  // （MATCH 之后不可达），脚本规则优先命中。
+  // （MATCH 之后不可达），脚本规则优先命中。机场自带 MATCH 先过滤，
+  // 防与脚本 MATCH,一键代理 重复、使其后规则不可达。
   if (MERGE_AIRPORT_RULES && airportRules.length > 0) {
+    var airportRulesNoMatch = airportRules.filter(function (r) {
+      return !(typeof r === "string" && /^MATCH,/i.test(r));
+    });
     var matchIdx = config["rules"].lastIndexOf("MATCH,一键代理");
     if (matchIdx >= 0) {
       config["rules"] = config["rules"].slice(0, matchIdx)
-        .concat(airportRules, config["rules"].slice(matchIdx));
+        .concat(airportRulesNoMatch, config["rules"].slice(matchIdx));
     } else {
-      config["rules"] = config["rules"].concat(airportRules);
+      config["rules"] = config["rules"].concat(airportRulesNoMatch);
     }
   }
 
@@ -2082,7 +2091,7 @@ function main(config) {
     config["proxy-groups"].forEach(function (gr) {
       if (!gr || !Array.isArray(gr.proxies)) return;
       if (hasProviders && !managedGroups[gr.name] &&
-          !(typeof createdAuto !== "undefined" && gr === createdAuto)) return;
+          gr !== createdAuto) return;
       var before = gr.proxies.length;
       gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
       if (gr.proxies.length !== before) changed = true;

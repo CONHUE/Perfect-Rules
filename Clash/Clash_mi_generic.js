@@ -6,6 +6,8 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.1-generic 评审收尾：provider filter 短缩写加边界防误匹配、
+  //     合并机场规则过滤机场 MATCH、Muse 图标抽常量
   //   1.8.0-generic 通用版：安全默认（smart 关/find-process off）、
   //     PLATFORM 平台分支、保留组名动态生成、provider 地区组开关、
   //     图标/镜像可配置、严格规则目标校验开关
@@ -71,12 +73,16 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.0-generic";
+  var SCRIPT_VERSION = "1.8.1-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
   var ICON_BASE_URL = RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/icons/";
+  // Muse 图标走 jsdelivr npm 路径（非 gh），由镜像基址派生跟随换镜像；
+  // 若镜像不是 jsdelivr 兼容结构，单独改这一行。
+  var CLAUDE_ICON_URL = RULE_MIRROR_BASE.replace(/gh\/$/, "") +
+    "npm/@lobehub/icons-static-png@latest/light/claude.png";
 
   // 地区/业务组名单一来源：保留组名与 managedGroups 由此动态生成，
   // 扩展地区时在此加名 + 在 regionPatterns 加匹配、groupIcons 加图标。
@@ -548,7 +554,7 @@ function main(config) {
 
     "媒体": "Other.png",
 
-    "Muse": "https://cdn.jsdelivr.net/npm/@lobehub/icons-static-png@latest/light/claude.png",
+    "Muse": CLAUDE_ICON_URL,
 
     "德国": "Other.png",
 
@@ -1465,12 +1471,29 @@ function main(config) {
     "瑞典": ["瑞典", "Sweden", "Stockholm", "SE"],
     "芬兰": ["芬兰", "Finland", "Helsinki", "FI"]
   };
-  function providerRegionFilter(region) {
-    var kws = PROVIDER_REGION_KEYWORDS[region] || [region];
-    var esc = kws.map(function (k) {
-      return k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // 纯 1~3 位英文缩写（US/IN/IT/DE/CH/TR/AU/ES/NL/SE/HK 等）加非字母
+  // 边界，防 Russia 含 us、Finland 含 in/nl、China 含 in/ch、United 含
+  // it、Sweden 含 de、Seoul 含 se 这类子串误匹配；US-01/HK01 仍命中。
+  // 语法为 Go regexp 兼容（无 lookahead，边界字符会被消费，filter
+  // 只做包含匹配无影响）。
+  function providerKeywordPattern(k) {
+    var esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (/^[A-Za-z]{1,3}$/.test(k)) {
+      return "(^|[^A-Za-z])" + esc + "([^A-Za-z]|$)";
+    }
+    return esc;
+  }
+  function providerFilterForRegions(regions) {
+    var pats = [];
+    regions.forEach(function (region) {
+      (PROVIDER_REGION_KEYWORDS[region] || [region]).forEach(function (k) {
+        pats.push(providerKeywordPattern(k));
+      });
     });
-    return "(?i)(" + esc.join("|") + ")";
+    return "(?i)(" + pats.join("|") + ")";
+  }
+  function providerRegionFilter(region) {
+    return providerFilterForRegions([region]);
   }
   if (ENABLE_PROVIDER_REGION_GROUPS && hasProviders) {
     regionOrder.forEach(function (region) {
@@ -1607,9 +1630,7 @@ function main(config) {
     nearGroup = applyAutoSelection({
       "name": "近区自动", "proxies": [],
       "use": proxyProviders.slice(),
-      "filter": "(?i)(" + ["香港","台湾","日本","新加坡","韩国"].map(function (r) {
-        return (PROVIDER_REGION_KEYWORDS[r] || [r]).join("|");
-      }).join("|") + ")"
+      "filter": providerFilterForRegions(["香港","台湾","日本","新加坡","韩国"])
     }, true);
     var nearIcon2 = getGroupIcon("近区自动");
     if (nearIcon2) nearGroup["icon"] = nearIcon2;
@@ -2052,14 +2073,18 @@ function main(config) {
   }, []);
 
   // 机场规则合并（开关默认关）：追加在脚本规则之后、MATCH 之前
-  // （MATCH 之后不可达），脚本规则优先命中。
+  // （MATCH 之后不可达），脚本规则优先命中。机场自带 MATCH 先过滤，
+  // 防与脚本 MATCH,一键代理 重复、使其后规则不可达。
   if (MERGE_AIRPORT_RULES && airportRules.length > 0) {
+    var airportRulesNoMatch = airportRules.filter(function (r) {
+      return !(typeof r === "string" && /^MATCH,/i.test(r));
+    });
     var matchIdx = config["rules"].lastIndexOf("MATCH,一键代理");
     if (matchIdx >= 0) {
       config["rules"] = config["rules"].slice(0, matchIdx)
-        .concat(airportRules, config["rules"].slice(matchIdx));
+        .concat(airportRulesNoMatch, config["rules"].slice(matchIdx));
     } else {
-      config["rules"] = config["rules"].concat(airportRules);
+      config["rules"] = config["rules"].concat(airportRulesNoMatch);
     }
   }
 
@@ -2088,7 +2113,7 @@ function main(config) {
     config["proxy-groups"].forEach(function (gr) {
       if (!gr || !Array.isArray(gr.proxies)) return;
       if (hasProviders && !managedGroups[gr.name] &&
-          !(typeof createdAuto !== "undefined" && gr === createdAuto)) return;
+          gr !== createdAuto) return;
       var before = gr.proxies.length;
       gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
       if (gr.proxies.length !== before) changed = true;
@@ -2164,6 +2189,8 @@ function main(config) {
       if (typeof rule !== "string") return;
       if (/^(AND|OR|NOT),/i.test(rule)) {
         // 逻辑规则不参与过滤删除；严格模式下按末段解析目标并警告。
+        // 低风险已知限制：目标后带参数的逻辑规则（少见）末段非目标、
+        // 可能误报警告，只警告不删规则，可接受。
         if (STRICT_RULE_TARGET_CHECK) {
           var lp = rule.split(",");
           var lt = lp[lp.length - 1];
