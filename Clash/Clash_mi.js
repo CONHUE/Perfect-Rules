@@ -3,6 +3,7 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.2 完全覆盖订阅组：订阅自带机场组全部删除，只保留脚本自建组
   //   1.8.1 评审收尾：合并机场规则过滤机场 MATCH、Muse 图标抽常量
   //   1.8.0 完美化：P0 边界四项、摘要日志+校验、回归测试、机场规则合并开关
   //   1.7.x 通用化：用户自定义区、provider 兼容、地区正则防误判、组排序
@@ -12,7 +13,7 @@ function main(config) {
   //
   //   Airport Subscription
   //          ↓
-  //   Preserve Airport Basic Groups
+  //   Drop All Airport Groups (full overwrite)
   //          ↓
   //   Dynamic Region Groups
   //          ↓
@@ -43,7 +44,7 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.1";
+  var SCRIPT_VERSION = "1.8.2";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
@@ -378,7 +379,7 @@ function main(config) {
   }
 
   // proxy-providers：节点由内核运行时载入，脚本枚举不到；有 provider 时
-  // 保留机场 auto 组、自动/手动组用 use 引用 provider，不创建空组。
+  // 完全覆盖订阅组后，自建自动/手动组用 use 引用 provider，不创建空组。
   // 已知架构限制：地区组/近区池只来自 proxies，纯 provider 订阅下
   // 地区分流缺失、业务组选项变少（auto/manual 靠 use 可选节点）。
   var proxyProviders = (config["proxy-providers"] && typeof config["proxy-providers"] === "object")
@@ -412,14 +413,7 @@ function main(config) {
       proxy.name = renamed;
     }
   });
-  // 机场组里引用旧节点名的同步改名（组名本身不动）。
-  if (Object.keys(renamedNodes).length > 0 && Array.isArray(config["proxy-groups"])) {
-    config["proxy-groups"].forEach(function (gr) {
-      if (gr && Array.isArray(gr.proxies)) {
-        gr.proxies = gr.proxies.map(function (nm) { return renamedNodes[nm] || nm; });
-      }
-    });
-  }
+  // 订阅自带组将被完全覆盖删除，节点改名无需同步机场组引用。
 
   var proxyNames = [];
 
@@ -445,13 +439,7 @@ function main(config) {
     console.log("[Clash_mi] 警告：订阅无可用节点（空订阅），流量将全部直连，请检查订阅。");
   }
 
-  // ================================================================
-  // 8. Original airport proxy groups
-  // ================================================================
-
-  var originalGroups = Array.isArray(config["proxy-groups"])
-    ? config["proxy-groups"]
-    : [];
+  // 订阅自带 proxy-groups 不读取、不保留：完全覆盖（见组装处）。
 
   // ================================================================
   // 9. Perfect-Rules icon CDN
@@ -567,73 +555,6 @@ function main(config) {
   }
 
   // ================================================================
-  // 10. Managed groups
-  // ================================================================
-
-  var managedGroups = {
-
-    "一键代理": true,
-
-    "国内直连": true,
-
-    "AI": true,
-
-    "YouTube": true,
-
-    "Google": true,
-
-    "手动选择": true,
-
-    "GitHub": true,
-
-    "网络检测": true,
-
-    "Netflix": true,
-
-    "Spotify": true,
-
-    "Steam": true,
-
-    "Telegram": true,
-
-    "TikTok": true,
-
-    "Apple": true,
-
-    "Microsoft": true,
-
-    "香港": true,
-
-    "台湾": true,
-
-    "日本": true,
-
-    "新加坡": true,
-
-    "韩国": true,
-
-    "美国": true,
-
-    "加拿大": true,
-
-    "英国": true,
-
-    "其他地区": true,
-
-    "近区自动": true,
-
-    "媒体": true,
-
-    "Muse": true,
-
-    "德国": true, "法国": true, "荷兰": true, "澳大利亚": true,
-    "印度": true, "俄罗斯": true, "巴西": true, "土耳其": true,
-    "阿联酋": true, "南非": true, "西班牙": true, "意大利": true,
-    "波兰": true, "瑞士": true, "瑞典": true, "芬兰": true
-
-  };
-
-  // ================================================================
   // 11. Built-in targets
   // ================================================================
 
@@ -653,411 +574,8 @@ function main(config) {
 
   };
 
-  // ================================================================
-  // 12. Business group detection
-  // ================================================================
-
-  function isBusinessGroupName(name) {
-
-    if (!name) {
-
-      return false;
-
-    }
-
-    var text = String(name);
-
-    var patterns = [
-
-      /(^|[^a-z])ai([^a-z]|$)/i,
-
-      /openai/i,
-
-      /chatgpt/i,
-
-      /claude/i,
-
-      /gemini/i,
-
-      /netflix/i,
-
-      /disney/i,
-
-      /disney\+/i,
-
-      /youtube/i,
-
-      /google/i,
-
-      /github/i,
-
-      /spotify/i,
-
-      /steam/i,
-
-      /tiktok/i,
-
-      /telegram/i,
-
-      /twitter/i,
-
-      /x\.com/i,
-
-      /facebook/i,
-
-      /instagram/i,
-
-      /流媒体/i,
-
-      /媒体/i,
-
-      /影音/i,
-
-      /视频/i,
-
-      /游戏/i,
-
-      /游戏专用/i,
-
-      /机场专用/i,
-
-      /节点分流/i
-
-    ];
-
-    for (var i = 0; i < patterns.length; i++) {
-
-      if (patterns[i].test(text)) {
-
-        return true;
-
-      }
-
-    }
-
-    return false;
-
-  }
-
-  // ================================================================
-  // 13. Auto-select detection
-  // ================================================================
-
-  function isAutoSelectGroup(name) {
-
-    if (!name) {
-
-      return false;
-
-    }
-
-    return (
-
-      /自动选择/i.test(name) ||
-
-      /auto[\s_-]*select/i.test(name) ||
-
-      /auto[\s_-]*test/i.test(name) ||
-
-      /测速/i.test(name)
-
-    );
-
-  }
-
-  // ================================================================
-  // 14. Failover detection
-  // ================================================================
-
-  function isFailoverGroup(name) {
-
-    if (!name) {
-
-      return false;
-
-    }
-
-    return (
-
-      /故障转移/i.test(name) ||
-
-      /failover/i.test(name) ||
-
-      /fallback/i.test(name)
-
-    );
-
-  }
-
-  // ================================================================
-  // 15. All-node detection
-  // ================================================================
-
-  function isAllNodeName(name) {
-
-    if (!name) {
-
-      return false;
-
-    }
-
-    return (
-
-      /全部节点/i.test(name) ||
-
-      /所有节点/i.test(name) ||
-
-      /全部/i.test(name) ||
-
-      /all[\s_-]*nodes?/i.test(name) ||
-
-      /all[\s_-]*proxies?/i.test(name)
-
-    );
-
-  }
-
-  function getProxyComposition(group) {
-
-    var result = {
-
-      total: 0,
-
-      actualNodes: 0,
-
-      groups: 0,
-
-      builtin: 0,
-
-      unknown: 0
-
-    };
-
-    if (
-
-      !group ||
-
-      !Array.isArray(group.proxies)
-
-    ) {
-
-      return result;
-
-    }
-
-    result.total =
-      group.proxies.length;
-
-    group.proxies.forEach(function(item) {
-
-      if (!item) {
-
-        return;
-
-      }
-
-      if (proxyNames.indexOf(item) !== -1) {
-
-        result.actualNodes++;
-
-        return;
-
-      }
-
-      if (builtinTargets[item]) {
-
-        result.builtin++;
-
-        return;
-
-      }
-
-      var referencedGroup =
-        originalGroups.some(function(g) {
-
-          return (
-
-            g &&
-
-            g.name === item
-
-          );
-
-        });
-
-      if (referencedGroup) {
-
-        result.groups++;
-
-        return;
-
-      }
-
-      result.unknown++;
-
-    });
-
-    return result;
-
-  }
-
-  function isAllNodesGroup(group) {
-
-    if (!group || !group.name) {
-
-      return false;
-
-    }
-
-    var name =
-      String(group.name);
-
-    if (isAllNodeName(name)) {
-
-      return true;
-
-    }
-
-    if (isBusinessGroupName(name)) {
-
-      return false;
-
-    }
-
-    var composition =
-      getProxyComposition(group);
-
-    if (composition.total === 0) {
-
-      return false;
-
-    }
-
-    if (composition.actualNodes < 2) {
-
-      return false;
-
-    }
-
-    var ratio =
-      composition.actualNodes /
-      composition.total;
-
-    if (ratio < 0.3) {
-
-      return false;
-
-    }
-
-    if (composition.groups > 0) {
-
-      if (composition.actualNodes >= 2) {
-
-        return true;
-
-      }
-
-      return false;
-
-    }
-
-    return true;
-
-  }
-
-  // ================================================================
-  // 16. Preserve airport basic groups
-  //
-  // IMPORTANT:
-  //
-  // v1.5.1 fixed the problem where "九云" disappeared.
-  //
-  // Never force hidden=true.
-  // ================================================================
-
-  var preservedGroups = [];
-
-  originalGroups.forEach(function(group) {
-
-    if (!group || !group.name) {
-
-      return;
-
-    }
-
-    if (managedGroups[group.name]) {
-
-      return;
-
-    }
-
-    var isBasic =
-
-      isAutoSelectGroup(group.name) ||
-
-      isFailoverGroup(group.name) ||
-
-      isAllNodesGroup(group);
-
-    if (!isBasic) {
-
-      return;
-
-    }
-
-    var copied =
-      JSON.parse(JSON.stringify(group));
-
-    // Keep airport group visible.
-
-    delete copied["hidden"];
-
-    preservedGroups.push(copied);
-
-  });
-
-  // ================================================================
-  // 17. Convert airport Auto-Select groups (smart / URL-Test)
-  // ================================================================
-
-  preservedGroups.forEach(function(group) {
-
-    if (!group || !group.name) {
-
-      return;
-
-    }
-
-    if (!isAutoSelectGroup(group.name)) {
-
-      return;
-
-    }
-
-    if (hasProviders) {
-      // 有 proxy-providers 时保留机场 auto 组的 proxies/use/filter，
-      // provider 节点脚本枚举不到，覆盖会丢节点。
-    } else {
-      group.proxies =
-        proxyNames.slice();
-      // 覆盖时清理 provider/过滤残留字段，防冲突。
-      delete group["use"];
-      delete group["filter"];
-      delete group["exclude-filter"];
-    }
-
-    applyAutoSelection(group, Array.isArray(group["use"]) && group["use"].length > 0);
-
-    if (!group["icon"]) {
-      var autoIcon = getGroupIcon(group.name) || getGroupIcon("自动选择");
-      if (autoIcon) group["icon"] = autoIcon;
-    }
-
-    delete group["disable-udp"];
-
-    delete group["strategy"];
-
-  });
+  // 完全覆盖订阅组：不再识别/保留机场 basic 组（故障转移、机场
+  // 自动组、全部节点等一律删除），proxy-groups 只含脚本自建组。
 
   // ================================================================
   // 18. Remote Rule Provider base URL
@@ -1576,19 +1094,14 @@ function main(config) {
   // 27. Service groups
   // ================================================================
 
-  var autoGroupName = null;
-  preservedGroups.forEach(function(g) {
-    if (!autoGroupName && isAutoSelectGroup(g.name)) autoGroupName = g.name;
-  });
-  if (!autoGroupName) {
-    autoGroupName = "自动选择";
-    var createdAuto = { "name": autoGroupName, "proxies": proxyNames.slice() };
-    if (hasProviders) createdAuto["use"] = proxyProviders.slice();
-    applyAutoSelection(createdAuto, Array.isArray(createdAuto["use"]) && createdAuto["use"].length > 0);
-    var createdAutoIcon = getGroupIcon(autoGroupName);
-    if (createdAutoIcon) createdAuto["icon"] = createdAutoIcon;
-    preservedGroups.unshift(createdAuto);
-  }
+  // 自动选择恒为脚本自建组：不复用机场 auto 组名/对象，订阅同名组
+  // 已随完全覆盖删除；provider 节点经 use 引用。
+  var autoGroupName = "自动选择";
+  var autoGroup = { "name": autoGroupName, "proxies": proxyNames.slice() };
+  if (hasProviders) autoGroup["use"] = proxyProviders.slice();
+  applyAutoSelection(autoGroup, Array.isArray(autoGroup["use"]) && autoGroup["use"].length > 0);
+  var autoGroupIcon = getGroupIcon(autoGroupName);
+  if (autoGroupIcon) autoGroup["icon"] = autoGroupIcon;
 
   // 近区池：港台日新韩节点 + 无地区名的优选/运营商命名节点（入口在近区）。
   // 地区明确时以地区为准：运营商名只在「其他地区」里判，故「联通-美国」
@@ -1769,27 +1282,9 @@ function main(config) {
 
   // ================================================================
   // 29. 组显示顺序（借鉴 AkiraNyx/clash-party-override 总入口置顶、
-  // wchiway/mihomo-proxy 服务组与地区组分开）：入口>业务>地区>工具，
-  // 机场保留组最后。只改顺序，不改默认/选项/规则。
+  // wchiway/mihomo-proxy 服务组与地区组分开）：入口>业务>地区>工具。
+  // 完全覆盖订阅组：此处赋值即全部组，订阅原有组无一保留。
   // ================================================================
-
-  var autoGroup = null;
-
-  var preservedRest = [];
-
-  preservedGroups.forEach(function (group) {
-
-    if (!autoGroup && group.name === autoGroupName) {
-
-      autoGroup = group;
-
-    } else {
-
-      preservedRest.push(group);
-
-    }
-
-  });
 
   config["proxy-groups"] =
 
@@ -1797,7 +1292,7 @@ function main(config) {
 
       .concat(nearGroup ? [nearGroup] : [])
 
-      .concat(autoGroup ? [autoGroup] : [])
+      .concat([autoGroup])
 
       .concat(businessGroups)
 
@@ -1809,9 +1304,7 @@ function main(config) {
 
         domesticDirectGroup
 
-      ])
-
-      .concat(preservedRest);
+      ]);
 
   // ================================================================
   // 30. Routing rules（YouTube 必须在 Google 前；显式域名打底防
@@ -2085,13 +1578,10 @@ function main(config) {
     });
     Object.keys(builtinTargets).forEach(function (k) { validNames[k] = true; });
 
-    // 有 proxy-providers 时 provider 节点名不在 validNames（脚本枚举不到）：
-    // 只清理脚本自建组（选项一定来自有效集合），机场保留组不动，
-    // 防误删其 provider 节点引用；纯 proxies 场景全部照常清理。
+    // 完全覆盖后全部组均为自建组，proxies 只含本地节点/自建组名
+    // （provider 节点经 use/filter 引用，不写进 proxies），可全组清理。
     config["proxy-groups"].forEach(function (gr) {
       if (!gr || !Array.isArray(gr.proxies)) return;
-      if (hasProviders && !managedGroups[gr.name] &&
-          gr !== createdAuto) return;
       var before = gr.proxies.length;
       gr.proxies = gr.proxies.filter(function (nm) { return validNames[nm]; });
       if (gr.proxies.length !== before) changed = true;

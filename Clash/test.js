@@ -52,16 +52,20 @@ function checkInvariants(out, label, opts = {}) {
 // 1. 纯 proxies（多地区）
 {
   const cfg = { proxies: ["香港01", "日本01", "美国01", "电信-05"].map(node),
-    "proxy-groups": [{ name: "自动选择", type: "url-test", proxies: ["香港01"] }] };
+    "proxy-groups": [{ name: "自动选择", type: "url-test", proxies: ["香港01"] },
+                     { name: "故障转移", type: "fallback", proxies: ["香港01"] }] };
   const { out, logs } = run(main, cfg);
   checkInvariants(out, "纯proxies");
   const auto = out["proxy-groups"].find(g => g.name === "自动选择");
   assert.strictEqual(auto.type, "smart");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.1")), "摘要日志");
+  assert.deepStrictEqual(auto.proxies, ["香港01", "日本01", "美国01", "电信-05"],
+    "自动选择为脚本自建组，含全部节点而非机场组对象");
+  assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.8.2")), "摘要日志");
 }
 
-// 2. provider 混用：机场保留组含 provider 节点名不被剔；带 use 的 auto 回退 url-test，
-//    不带 use 的机场 auto 保持 smart（P0-4）；filter 空组保留（P1-7）
+// 2. provider 混用 + 完全覆盖：机场组（故障转移/测速组/全部节点/机场自动组）
+//    全部删除；自建 auto/manual 带 use 引用 provider，带 use 回退 url-test
 {
   const cfg = {
     proxies: ["香港01", "电信-01"].map(node),
@@ -75,11 +79,14 @@ function checkInvariants(out, label, opts = {}) {
   };
   const { out } = run(main, cfg);
   checkInvariants(out, "provider", { allowProviderRefs: true });
-  const fo = out["proxy-groups"].find(g => g.name === "故障转移");
-  assert.deepStrictEqual(fo.proxies, ["provider-node-1", "provider-node-2"], "provider 节点引用保留");
-  assert.strictEqual(out["proxy-groups"].find(g => g.name === "自动选择").type, "url-test", "use 组回退");
-  assert.strictEqual(out["proxy-groups"].find(g => g.name === "测速组").type, "smart", "无 use 保持 smart");
-  assert.ok(out["proxy-groups"].some(g => g.name === "全部节点"), "filter 组保留");
+  for (const gone of ["故障转移", "测速组", "全部节点"])
+    assert.ok(!out["proxy-groups"].some(g => g.name === gone), "完全覆盖：机场组不存在 " + gone);
+  const auto2 = out["proxy-groups"].find(g => g.name === "自动选择");
+  assert.strictEqual(auto2.type, "url-test", "自建 auto 带 use 回退 url-test");
+  assert.deepStrictEqual(auto2.use, ["sub1"], "自建 auto use 保留");
+  assert.deepStrictEqual(auto2.proxies, ["香港01", "电信-01"], "自建 auto 含本地节点");
+  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "手动选择").use, ["sub1"],
+    "自建 manual use 保留");
   // 自建组悬空清理仍生效：业务组选项都在有效集合内
   const valid = new Set([...out.proxies.map(p => p.name), ...out["proxy-groups"].map(g => g.name), ...BUILTIN]);
   for (const g of out["proxy-groups"].filter(g => ["AI", "Google", "一键代理"].includes(g.name)))
@@ -105,8 +112,8 @@ function checkInvariants(out, label, opts = {}) {
   const names = out.proxies.map(p => p.name);
   assert.ok(names.includes("香港·节点"), "原有节点保留");
   assert.ok(names.some(n => /^香港·节点\d+$/.test(n)), "撞名节点改名避让");
-  const fo = out["proxy-groups"].find(g => g.name === "故障转移");
-  for (const ref of fo.proxies) assert.ok(names.includes(ref), "组引用指向保留节点 " + ref);
+  assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
+  assert.ok(names.includes("AI·节点"), "AI 撞组名节点改名保留");
 }
 
 // 5. 空订阅不崩
@@ -142,13 +149,26 @@ function checkInvariants(out, label, opts = {}) {
   assert.ok(on["rule-providers"].AI.url.includes("ai.yaml"), "同名 provider 脚本覆盖");
 }
 
-// 7. fan 电信池：30 电信节点，默认近区、78 规则
+// 7. fan 电信池：30 电信节点 + 机场组，默认近区、78 规则、机场组全删自建组齐全
 {
-  const cfg = { proxies: Array.from({ length: 30 }, (_, i) => node("电信-" + String(i + 1).padStart(2, "0"))) };
+  const nodes = Array.from({ length: 30 }, (_, i) => node("电信-" + String(i + 1).padStart(2, "0")));
+  const cfg = { proxies: nodes, "proxy-groups": [
+    { name: "故障转移", type: "fallback", proxies: ["电信-01"] },
+    { name: "自动选择", type: "url-test", proxies: ["电信-01"] },
+    { name: "全部节点", type: "select", proxies: ["电信-01", "电信-02"] },
+  ] };
   const { out } = run(main, cfg);
   checkInvariants(out, "电信池");
   assert.strictEqual(out.rules.length, 78);
   assert.strictEqual(out["proxy-groups"].find(g => g.name === "一键代理").proxies[0], "近区自动");
+  const groupNames = out["proxy-groups"].map(g => g.name);
+  assert.ok(!groupNames.includes("故障转移") && !groupNames.includes("全部节点"), "机场组全删");
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "自动选择").proxies.length, 30,
+    "自建自动选择含全部 30 节点");
+  // 自建组集合与无机场组时一致（除删机场组外不变）
+  const bare = run(main, { proxies: nodes }).out;
+  assert.deepStrictEqual(groupNames, bare["proxy-groups"].map(g => g.name), "组集合不变");
+  assert.deepStrictEqual(out.rules, bare.rules, "规则不变");
 }
 
 // ================================================================
