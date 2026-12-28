@@ -148,5 +148,106 @@ function checkInvariants(out, label, opts = {}) {
   assert.strictEqual(out["proxy-groups"].find(g => g.name === "一键代理").proxies[0], "近区自动");
 }
 
+// ================================================================
+// 通用版 Clash_mi_generic.js 测试矩阵
+// ================================================================
+const genericCode = fs.readFileSync(path.join(__dirname, "Clash_mi_generic.js"), "utf8");
+const gMain = loadMain(genericCode);
+const gDesktop = loadMain(genericCode.replace('var PLATFORM = "mobile"', 'var PLATFORM = "desktop"'));
+const gRouter = loadMain(genericCode.replace('var PLATFORM = "mobile"', 'var PLATFORM = "router"'));
+const gProviderRegion = loadMain(genericCode.replace(
+  "var ENABLE_PROVIDER_REGION_GROUPS = false", "var ENABLE_PROVIDER_REGION_GROUPS = true"));
+const gNoIcons = loadMain(genericCode.replace("var ENABLE_ICONS = true", "var ENABLE_ICONS = false"));
+const gStrict = loadMain(genericCode.replace(
+  "var STRICT_RULE_TARGET_CHECK = false", "var STRICT_RULE_TARGET_CHECK = true")
+  .replace("var MERGE_AIRPORT_RULES = false", "var MERGE_AIRPORT_RULES = true"));
+
+// G1. 纯 proxies：安全默认 url-test / find-process off / 无个人域名 / 摘要字段
+{
+  const cfg = { proxies: ["香港01", "日本01", "美国01", "电信-05"].map(node) };
+  const { out, logs } = run(gMain, cfg);
+  checkInvariants(out, "通用纯proxies");
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "自动选择").type, "url-test");
+  assert.strictEqual(out["proxy-groups"].find(g => g.name === "香港").type, "url-test");
+  assert.strictEqual(out["find-process-mode"], "off");
+  assert.strictEqual(out.dns.listen, "0.0.0.0:53");
+  assert.strictEqual(out.tun.stack, "mixed");
+  assert.strictEqual(out.ntp["write-to-system"], false);
+  assert.ok(!out.rules.some(r => r.includes("conhue")), "通用版无个人域名");
+  const summary = logs.find(l => l.includes("1.8.0-generic"));
+  assert.ok(summary && summary.includes('"smart":false') && summary.includes('"mergeAirportRules":false')
+    && summary.includes('"platform":"mobile"'), "摘要日志字段");
+}
+
+// G2. 平台分支 desktop / router
+{
+  const cfg = { proxies: ["香港01"].map(node) };
+  const d = run(gDesktop, cfg).out;
+  assert.strictEqual(d["find-process-mode"], "strict");
+  assert.strictEqual(d.dns.listen, "127.0.0.1:53");
+  const r = run(gRouter, cfg).out;
+  assert.strictEqual(r["find-process-mode"], "off");
+  assert.strictEqual(r.dns.listen, "127.0.0.1:53");
+}
+
+// G3. 纯 provider：默认无地区组但 auto/manual 带 use；开 provider 地区组后
+//     地区组 use+filter、近区自动生成、filter 无 lookahead
+{
+  const cfg = { "proxy-providers": { sub1: { type: "http", url: "https://example.com/sub", interval: 3600 } } };
+  const off = run(gMain, cfg).out;
+  checkInvariants(off, "通用纯provider", { allowProviderRefs: true });
+  assert.ok(!off["proxy-groups"].some(g => g.name === "香港"), "默认关无 provider 地区组");
+  assert.deepStrictEqual(off["proxy-groups"].find(g => g.name === "自动选择").use, ["sub1"]);
+  const on = run(gProviderRegion, cfg).out;
+  checkInvariants(on, "provider地区组", { allowProviderRefs: true });
+  const hk = on["proxy-groups"].find(g => g.name === "香港");
+  assert.ok(hk && hk.type === "url-test" && hk.use.includes("sub1") && hk.filter.startsWith("(?i)("), "香港 use+filter");
+  assert.ok(!hk.filter.includes("(?!)") && !hk.filter.includes("(?="), "filter 无 lookahead");
+  const near = on["proxy-groups"].find(g => g.name === "近区自动");
+  assert.ok(near && near.use.includes("sub1") && near.filter.includes("香港"), "近区 provider 组");
+  assert.strictEqual(on["proxy-groups"].find(g => g.name === "一键代理").proxies[0], "近区自动");
+  assert.ok(on["proxy-groups"].find(g => g.name === "AI").proxies.includes("日本"), "业务组含 provider 地区选项");
+}
+
+// G4. 混合：本地节点 + provider，provider 地区组开启时已有地区组加 use/filter
+{
+  const cfg = {
+    proxies: ["香港01", "电信-01"].map(node),
+    "proxy-providers": { sub1: { type: "http", url: "https://example.com/sub", interval: 3600 } },
+    "proxy-groups": [{ name: "故障转移", type: "fallback", proxies: ["provider-node-1"] }],
+  };
+  const { out } = run(gProviderRegion, cfg);
+  checkInvariants(out, "通用混合", { allowProviderRefs: true });
+  const hk = out["proxy-groups"].find(g => g.name === "香港");
+  assert.ok(hk.proxies.includes("香港01") && hk.use.includes("sub1") && hk.filter, "已有地区组并入 use/filter");
+  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "故障转移").proxies, ["provider-node-1"]);
+}
+
+// G5. 重名 + 撞组名 + 空订阅（通用版）
+{
+  const dup = run(gMain, { proxies: ["香港", "香港", "香港·节点", "AI", "剩余流量 1GB", "电信-01"].map(node) }).out;
+  checkInvariants(dup, "通用撞组名");
+  const empty = run(gMain, {});
+  assert.ok(empty.logs.some(l => l.includes("空订阅")), "通用空订阅警告");
+}
+
+// G6. 逻辑规则：默认保留不删；严格模式警告目标不存在
+{
+  const cfg = {
+    proxies: ["香港01"].map(node),
+    rules: ["AND,((DOMAIN-SUFFIX,a.example),(NETWORK,TCP)),不存在的组"],
+  };
+  const on = run(gStrict, cfg);
+  assert.ok(on.out.rules.some(r => r.startsWith("AND,")), "逻辑规则保留");
+  assert.ok(on.logs.some(l => l.includes("逻辑规则目标不存在")), "严格模式警告");
+}
+
+// G7. ENABLE_ICONS=false 不写 icon
+{
+  const { out } = run(gNoIcons, { proxies: ["香港01", "日本01"].map(node) });
+  checkInvariants(out, "无图标");
+  for (const g of out["proxy-groups"]) assert.ok(!("icon" in g), "无 icon 字段 " + g.name);
+}
+
 console.log = origLog;
-console.log("全部回归测试通过（7 场景）");
+console.log("全部回归测试通过（个人版 7 场景 + 通用版 7 场景）");
