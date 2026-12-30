@@ -6,6 +6,7 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.5-generic 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
   //   1.8.4-generic Muse 图标链接大小写修正（Claude-uni-v2）
   //   1.8.3-generic Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
 //   1.8.2-generic Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
@@ -76,7 +77,7 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.4-generic";
+  var SCRIPT_VERSION = "1.8.5-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
@@ -237,15 +238,13 @@ function main(config) {
 
     "default-nameserver": [
 
-      "223.5.5.5",
-      "119.29.29.29"
+      "223.5.5.5"
 
     ],
 
     "nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 
@@ -253,15 +252,13 @@ function main(config) {
 
       "geosite:cn": [
 
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
+        "https://dns.alidns.com/dns-query"
 
       ],
 
       "geosite:private": [
 
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
+        "https://dns.alidns.com/dns-query"
 
       ],
 
@@ -276,15 +273,13 @@ function main(config) {
 
     "proxy-server-nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 
     "direct-nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 

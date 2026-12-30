@@ -65,7 +65,12 @@ function checkInvariants(out, label, opts = {}) {
   assert.deepStrictEqual(auto.proxies, ["香港01", "日本01", "美国01", "电信-05"],
     "自动选择为脚本自建组，含全部节点而非机场组对象");
   assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.9.0")), "摘要日志");
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.9.1")), "摘要日志");
+  assert.ok(!JSON.stringify(out.dns).includes("doh.pub"), "个人版无腾讯 DoH");
+  assert.ok(!JSON.stringify(out.dns).includes("119.29.29.29"), "个人版无腾讯默认 DNS");
+  assert.deepStrictEqual(out.dns.nameserver, ["https://dns.alidns.com/dns-query"], "国内只留阿里");
+  assert.deepStrictEqual(out.dns["nameserver-policy"]["geolocation-!cn"],
+    ["https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"], "国外 DoH 不变");
 }
 
 // 2. provider 混用 + 完全覆盖：机场组（故障转移/测速组/全部节点/机场自动组）
@@ -200,10 +205,13 @@ const gStrict = loadMain(genericCode.replace(
   assert.strictEqual(out["proxy-groups"].find(g => g.name === "香港").type, "url-test");
   assert.strictEqual(out["find-process-mode"], "off");
   assert.strictEqual(out.dns.listen, "0.0.0.0:53");
+  assert.ok(!JSON.stringify(out.dns).includes("doh.pub"), "通用版无腾讯 DoH");
+  assert.ok(!JSON.stringify(out.dns).includes("119.29.29.29"), "通用版无腾讯默认 DNS");
+  assert.deepStrictEqual(out.dns.nameserver, ["https://dns.alidns.com/dns-query"], "通用版国内只留阿里");
   assert.strictEqual(out.tun.stack, "mixed");
   assert.strictEqual(out.ntp["write-to-system"], false);
   assert.ok(!out.rules.some(r => r.includes("conhue")), "通用版无个人域名");
-  const summary = logs.find(l => l.includes("1.8.4-generic"));
+  const summary = logs.find(l => l.includes("1.8.5-generic"));
   assert.ok(summary && summary.includes('"smart":false') && summary.includes('"mergeAirportRules":false')
     && summary.includes('"platform":"mobile"'), "摘要日志字段");
 }

@@ -3,6 +3,7 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.9.1 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
   //   1.9.0 collectdata 开启试一周 + 图标统一 QX-icons + 空订阅提示组
   //   1.8.5 Muse 图标链接大小写修正（Claude-uni-v2）
   //   1.8.4 Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
@@ -48,7 +49,7 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.9.0";
+  var SCRIPT_VERSION = "1.9.1";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
@@ -198,15 +199,13 @@ function main(config) {
 
     "default-nameserver": [
 
-      "223.5.5.5",
-      "119.29.29.29"
+      "223.5.5.5"
 
     ],
 
     "nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 
@@ -214,15 +213,13 @@ function main(config) {
 
       "geosite:cn": [
 
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
+        "https://dns.alidns.com/dns-query"
 
       ],
 
       "geosite:private": [
 
-        "https://dns.alidns.com/dns-query",
-        "https://doh.pub/dns-query"
+        "https://dns.alidns.com/dns-query"
 
       ],
 
@@ -237,15 +234,13 @@ function main(config) {
 
     "proxy-server-nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 
     "direct-nameserver": [
 
-      "https://dns.alidns.com/dns-query",
-      "https://doh.pub/dns-query"
+      "https://dns.alidns.com/dns-query"
 
     ],
 
