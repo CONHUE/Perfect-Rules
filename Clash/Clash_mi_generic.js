@@ -6,6 +6,7 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.9-generic 只有其他地区组排手动选择前面，各命名地区排手动后：近区自动>自动选择>其他地区>手动选择>日本>香港>…>国内直连
   //   1.8.8-generic 地区选项排到手动选择前面：近区自动>自动选择>各地区>手动选择>国内直连
   //   1.8.7-generic Muse 组选项与其它组统一排序，默认近区自动
   //   1.8.6-generic 规则组选项按使用频率排序：近区自动>自动选择>手动选择>日本>香港>新加坡>台湾>韩国>美国>其余>国内直连
@@ -80,7 +81,7 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.8-generic";
+  var SCRIPT_VERSION = "1.8.9-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
@@ -1645,9 +1646,13 @@ function main(config) {
   }
 
   function selectorOptions() {
+    var otherRegion = availableRegions.indexOf("其他地区") >= 0 ? ["其他地区"] : [];
+    var namedRegions = availableRegions.filter(function (name) { return name !== "其他地区"; });
     return selectorFrontOptions()
-      .concat(availableRegions)
-      .concat(["手动选择", "国内直连"])
+      .concat(otherRegion)
+      .concat(["手动选择"])
+      .concat(namedRegions)
+      .concat(["国内直连"])
       .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
   }
 

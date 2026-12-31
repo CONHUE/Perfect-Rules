@@ -65,10 +65,10 @@ function checkInvariants(out, label, opts = {}) {
   assert.deepStrictEqual(auto.proxies, ["香港01", "日本01", "美国01", "电信-05"],
     "自动选择为脚本自建组，含全部节点而非机场组对象");
   assert.ok(!out["proxy-groups"].some(g => g.name === "故障转移"), "完全覆盖：机场组不存在");
-  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.9.4")), "摘要日志");
-  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "一键代理").proxies.slice(0,4), ["近区自动","自动选择","日本","香港"], "选项频率排序");
-  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "Muse").proxies.slice(0,4), ["近区自动","自动选择","日本","香港"], "Muse 选项统一排序默认近区");
-  for (const n of ["一键代理","Muse","AI"]) { const px=out["proxy-groups"].find(g=>g.name===n).proxies; assert.ok(px.indexOf("其他地区")<px.indexOf("手动选择") && px.indexOf("手动选择")<px.indexOf("国内直连"), n+" 地区在手动前"); }
+  assert.ok(logs.some(l => l.includes("[Clash_mi] v1.9.5")), "摘要日志");
+  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "一键代理").proxies.slice(0,6), ["近区自动","自动选择","其他地区","手动选择","日本","香港"], "选项频率排序");
+  assert.deepStrictEqual(out["proxy-groups"].find(g => g.name === "Muse").proxies.slice(0,6), ["近区自动","自动选择","其他地区","手动选择","日本","香港"], "Muse 选项统一排序默认近区");
+  for (const n of ["一键代理","Muse","AI"]) { const px=out["proxy-groups"].find(g=>g.name===n).proxies; assert.ok(px.indexOf("其他地区")<px.indexOf("手动选择") && px.indexOf("手动选择")<px.indexOf("日本") && px.indexOf("日本")<px.indexOf("国内直连"), n+" 只有其他地区在手动前"); }
   assert.ok(!JSON.stringify(out.dns).includes("doh.pub"), "个人版无腾讯 DoH");
   assert.ok(!JSON.stringify(out.dns).includes("119.29.29.29"), "个人版无腾讯默认 DNS");
   assert.deepStrictEqual(out.dns.nameserver, ["https://dns.alidns.com/dns-query"], "国内只留阿里");
@@ -214,7 +214,7 @@ const gStrict = loadMain(genericCode.replace(
   assert.strictEqual(out.tun.stack, "mixed");
   assert.strictEqual(out.ntp["write-to-system"], false);
   assert.ok(!out.rules.some(r => r.includes("conhue")), "通用版无个人域名");
-  const summary = logs.find(l => l.includes("1.8.8-generic"));
+  const summary = logs.find(l => l.includes("1.8.9-generic"));
   assert.ok(summary && summary.includes('"smart":false') && summary.includes('"mergeAirportRules":false')
     && summary.includes('"platform":"mobile"'), "摘要日志字段");
 }
