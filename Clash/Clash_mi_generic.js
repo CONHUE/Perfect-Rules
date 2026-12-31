@@ -6,6 +6,7 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.7-generic Muse 组选项与其它组统一排序，默认近区自动
   //   1.8.6-generic 规则组选项按使用频率排序：近区自动>自动选择>手动选择>日本>香港>新加坡>台湾>韩国>美国>其余>国内直连
   //   1.8.5-generic 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
   //   1.8.4-generic Muse 图标链接大小写修正（Claude-uni-v2）
@@ -78,7 +79,7 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.6-generic";
+  var SCRIPT_VERSION = "1.8.7-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
@@ -1714,12 +1715,10 @@ function main(config) {
 
   if (manualIcon) manualGroup["icon"] = manualIcon;
 
-  // Muse：有日本组时默认日本，其余选项与其它业务组一致。
+  // Muse：与其它业务组统一排序，默认近区自动。
   function claudeGroupProxies() {
-    var hasJapan = availableRegions.indexOf("日本") >= 0;
-    return (hasJapan ? ["日本"] : [])
-      .concat(selectorFrontOptions())
-      .concat(availableRegions.filter(function (r) { return r !== "日本"; }))
+    return selectorFrontOptions()
+      .concat(availableRegions)
       .concat(["国内直连"])
       .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
   }

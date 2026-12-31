@@ -3,6 +3,7 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.9.3 Muse 组选项与其它组统一排序，默认近区自动
   //   1.9.2 规则组选项按使用频率排序：近区自动>自动选择>手动选择>日本>香港>新加坡>台湾>韩国>美国>其余>国内直连
   //   1.9.1 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
   //   1.9.0 collectdata 开启试一周 + 图标统一 QX-icons + 空订阅提示组
@@ -50,7 +51,7 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.9.2";
+  var SCRIPT_VERSION = "1.9.3";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
@@ -1214,12 +1215,10 @@ function main(config) {
 
   if (manualIcon) manualGroup["icon"] = manualIcon;
 
-  // Muse：有日本组时默认日本，其余选项与其它业务组一致。
+  // Muse：与其它业务组统一排序，默认近区自动。
   function claudeGroupProxies() {
-    var hasJapan = availableRegions.indexOf("日本") >= 0;
-    return (hasJapan ? ["日本"] : [])
-      .concat(selectorFrontOptions())
-      .concat(availableRegions.filter(function (r) { return r !== "日本"; }))
+    return selectorFrontOptions()
+      .concat(availableRegions)
       .concat(["国内直连"])
       .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
   }
