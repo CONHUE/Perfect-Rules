@@ -6,6 +6,7 @@ function main(config) {
   // 个人版保持 fan 内核验证值（USE_SMART=true、find-process strict）。
   // FlClash.js 已停更，不再同步维护。
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   1.8.8-generic 地区选项排到手动选择前面：近区自动>自动选择>各地区>手动选择>国内直连
   //   1.8.7-generic Muse 组选项与其它组统一排序，默认近区自动
   //   1.8.6-generic 规则组选项按使用频率排序：近区自动>自动选择>手动选择>日本>香港>新加坡>台湾>韩国>美国>其余>国内直连
   //   1.8.5-generic 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
@@ -79,7 +80,7 @@ function main(config) {
   var ENABLE_ICONS = true;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.8.7-generic";
+  var SCRIPT_VERSION = "1.8.8-generic";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可。
   // rule-providers 不加 proxy 字段（循环依赖风险）。
@@ -1638,9 +1639,16 @@ function main(config) {
 
   // 所有业务组前三选项统一：近区自动、自动选择、手动选择（去重）。
   function selectorFrontOptions() {
-    return [nearGroupName, autoGroupName, "手动选择"].filter(
+    return [nearGroupName, autoGroupName].filter(
       function (name, idx, arr) { return arr.indexOf(name) === idx; }
     );
+  }
+
+  function selectorOptions() {
+    return selectorFrontOptions()
+      .concat(availableRegions)
+      .concat(["手动选择", "国内直连"])
+      .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
   }
 
   var mediaGroup = {
@@ -1650,9 +1658,7 @@ function main(config) {
     "type": "select",
 
     "proxies":
-      selectorFrontOptions()
-        .concat(availableRegions)
-        .concat(["国内直连"])
+      selectorOptions()
 
   };
 
@@ -1662,9 +1668,7 @@ function main(config) {
 
   // 一键代理（MATCH 兜底）同样默认近区池。
   mainSelector.proxies =
-    selectorFrontOptions()
-      .concat(availableRegions)
-      .concat(["国内直连"]);
+    selectorOptions();
 
   function createBusinessGroup(name) {
 
@@ -1675,9 +1679,7 @@ function main(config) {
       "type": "select",
 
       "proxies":
-        selectorFrontOptions()
-          .concat(availableRegions)
-          .concat(["国内直连"])
+        selectorOptions()
 
     };
 
@@ -1717,9 +1719,7 @@ function main(config) {
 
   // Muse：与其它业务组统一排序，默认近区自动。
   function claudeGroupProxies() {
-    return selectorFrontOptions()
-      .concat(availableRegions)
-      .concat(["国内直连"])
+    return selectorOptions()
       .filter(function (name, idx, arr) { return arr.indexOf(name) === idx; });
   }
 
