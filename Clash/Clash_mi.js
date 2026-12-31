@@ -3,15 +3,15 @@ function main(config) {
   // ================================================================
   // Clash Mi / Mihomo Perfect-Rules
   // SCRIPT_VERSION 见下方变量；changelog：
+  //   2.0.0 单文件版：规则内联 GEOSITE/显式域名，不再依赖外部规则仓库；去个人信息
   //   1.9.5 只有其他地区组排手动选择前面，各命名地区排手动后：近区自动>自动选择>其他地区>手动选择>日本>香港>…>国内直连
   //   1.9.4 地区选项排到手动选择前面：近区自动>自动选择>各地区>手动选择>国内直连
   //   1.9.3 Muse 组选项与其它组统一排序，默认近区自动
   //   1.9.2 规则组选项按使用频率排序：近区自动>自动选择>手动选择>日本>香港>新加坡>台湾>韩国>美国>其余>国内直连
-  //   1.9.1 去掉腾讯 DoH（doh.pub），国内 DNS 只留阿里
+  //   1.9.1 国内 DNS 只留阿里
   //   1.9.0 collectdata 开启试一周 + 图标统一 QX-icons + 空订阅提示组
   //   1.8.5 Muse 图标链接大小写修正（Claude-uni-v2）
   //   1.8.4 Muse 组图标换 QX-icons 现成链接（Claude-uni-v2）
-//   1.8.3 Muse 组图标换 lili 头像（Clash/icons/lili.jpg）
   //   1.8.2 完全覆盖订阅组：订阅自带机场组全部删除，只保留脚本自建组
   //   1.8.1 评审收尾：合并机场规则过滤机场 MATCH、Muse 图标抽常量
   //   1.8.0 完美化：P0 边界四项、摘要日志+校验、回归测试、机场规则合并开关
@@ -38,10 +38,10 @@ function main(config) {
   //
   // ================================================================
   // 用户自定义区（通用化 2026-12-29）：个性化域名集中在此，
-  // 换人使用时改/删这几行即可，下方逻辑不用动。默认值 = fan 现行值。
+  // 换人使用时改/删这几行即可，下方逻辑不用动。按需修改。
   // ================================================================
 
-  var USER_DIRECT_DOMAINS = ["conhue.ccwu.cc"];        // 直连域名后缀
+  var USER_DIRECT_DOMAINS = [];                        // 直连域名后缀，如 ["example.com"]
   var USER_MEDIA_DOMAINS = ["twimg.com", "redgifs.com"]; // 走「媒体」组
   var USER_FIXED_EXIT_DOMAINS = ["accounts.google.com", "myaccount.google.com"]; // 走「手动选择」固定出口，防自动切 IP 触发风控
   var USER_ENABLE_ADS_REJECT = true;                   // 广告拦截开关
@@ -53,7 +53,7 @@ function main(config) {
   var MERGE_AIRPORT_RULES = false;
   // ================================================================
 
-  var SCRIPT_VERSION = "1.9.5";
+  var SCRIPT_VERSION = "2.0.0";
 
   // 规则/geo/图标镜像基址：jsdelivr 不稳定地区换这一处即可（URL 值不变）。
   var RULE_MIRROR_BASE = "https://cdn.jsdelivr.net/gh/";
@@ -68,7 +68,7 @@ function main(config) {
     ? config["rule-providers"] : {};
 
   // Smart 内核开关：smart 组仅 vernesong 系内核支持（JS 覆写环境拿不到
-  // 内核版本，无法运行时探测，开关即正解）。fan 内核已验证故默认 true；
+  // 内核版本，无法运行时探测，开关即正解）。smart 内核默认 true；
   // 分享给未知内核请改 false 回退 url-test，兼容所有 mihomo。
 
   var USE_SMART = true;
@@ -85,7 +85,7 @@ function main(config) {
     if (USE_SMART && !forceUrlTest) {
       group.type = "smart";
       group["uselightgbm"] = true;
-      // collectdata 2026-12-29 fan 批准开启试一周：LightGBM 才有
+      // collectdata 开启：LightGBM 才有
       // 训练数据真学习选节点；代价写训练 CSV（上游可达 ~100MB）
       // 耗电写盘。试一周对比断流/延迟，不行改回 false。
       group["collectdata"] = true;
@@ -119,7 +119,7 @@ function main(config) {
 
   config["allow-lan"] = false;
 
-  // strict 为 fan 批准值（断流修复三项之一）保留；纯手机端可改 off 省电。
+  // strict 保留；纯手机端可改 off 省电。
   config["find-process-mode"] = "strict";
 
   config["keep-alive-interval"] = 60;
@@ -129,7 +129,7 @@ function main(config) {
   config["disable-keep-alive"] = false;
 
   // 业务规则集是单行 GEOSITE，geosite.dat 没下到就静默落 MATCH，故指镜像每日更新。
-  // jsdelivr 在 fan 场景已验可用保留；不稳定地区可换镜像（rule-providers 加 proxy
+  // jsdelivr 保留；不稳定地区可换镜像（rule-providers 加 proxy
   // 字段有循环依赖风险，未采用）。
   config["geo-auto-update"] = true;
 
@@ -449,11 +449,9 @@ function main(config) {
   // 9. Perfect-Rules icon CDN
   // ================================================================
 
-  var iconBaseURL =
-    RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/icons/";
   // 图标统一 QX-icons 同源（2026-12-29，chenran71ran-oss/QX-icons
   // icons/clash/universal/*-uni-v2.png，逐个实测 200）；QX 无对应
-  // 的组（Steam/Apple/Microsoft/国内直连/地区国旗）保留旧图标。
+  // 的组不设图标。
   var qxIconBaseURL =
     "https://cdn.jsdelivr.net/gh/chenran71ran-oss/QX-icons@main/icons/clash/universal/";
 
@@ -461,7 +459,6 @@ function main(config) {
 
     "一键代理": qxIconBaseURL + "GlobalSpeed-uni-v2.png",
 
-    "国内直连": "China.png",
 
     "AI": qxIconBaseURL + "ChatGPT-uni-v2.png",
 
@@ -479,33 +476,21 @@ function main(config) {
 
     "Spotify": qxIconBaseURL + "Spotify-uni-v2.png",
 
-    "Steam": "Steam.png",
 
     "Telegram": qxIconBaseURL + "Telegram-uni-v2.png",
 
     "TikTok": qxIconBaseURL + "TikTok-uni-v2.png",
 
-    "Apple": "Apple.png",
 
-    "Microsoft": "Microsoft.png",
 
-    "香港": "Hong_Kong.png",
 
-    "台湾": "Taiwan.png",
 
-    "日本": "Japan.png",
 
-    "新加坡": "Singapore.png",
 
-    "韩国": "Korea.png",
 
-    "美国": "United_States.png",
 
-    "加拿大": "Other.png",
 
-    "英国": "Other.png",
 
-    "其他地区": "Other.png",
 
     "近区自动": qxIconBaseURL + "GlobalSpeed-uni-v2.png",
 
@@ -515,35 +500,20 @@ function main(config) {
 
     "Muse": CLAUDE_ICON_URL,
 
-    "德国": "Other.png",
 
-    "法国": "Other.png",
 
-    "荷兰": "Other.png",
 
-    "澳大利亚": "Other.png",
 
-    "印度": "Other.png",
 
-    "俄罗斯": "Other.png",
 
-    "巴西": "Other.png",
 
-    "土耳其": "Other.png",
 
-    "阿联酋": "Other.png",
 
-    "南非": "Other.png",
 
-    "西班牙": "Other.png",
 
-    "意大利": "Other.png",
 
-    "波兰": "Other.png",
 
-    "瑞士": "Other.png",
 
-    "瑞典": "Other.png",
 
     "芬兰": "Other.png"
 
@@ -557,9 +527,7 @@ function main(config) {
 
     }
 
-    return /^https?:\/\//.test(groupIcons[name])
-      ? groupIcons[name]
-      : iconBaseURL + groupIcons[name];
+    return groupIcons[name];
 
   }
 
@@ -586,90 +554,8 @@ function main(config) {
   // 完全覆盖订阅组：不再识别/保留机场 basic 组（故障转移、机场
   // 自动组、全部节点等一律删除），proxy-groups 只含脚本自建组。
 
-  // ================================================================
-  // 18. Remote Rule Provider base URL
-  // ================================================================
-
-  var ruleBaseURL =
-    RULE_MIRROR_BASE + "n0de-sudo/Perfect-Rules@main/Clash/rules/";
-
-  // ================================================================
-  // 19. Rule Provider factory
-  // ================================================================
-
-  function createRuleProvider(filename) {
-
-    return {
-
-      "type": "http",
-
-      "behavior": "classical",
-
-      "format": "yaml",
-
-      "url": ruleBaseURL + filename,
-
-      "path": "./rules/" + filename,
-
-      "interval": 86400
-
-    };
-
-  }
-
-  // ================================================================
-  // 20. Remote Rule Providers
-  //
-  // GitHub repository:
-  //
-  // n0de-sudo/Perfect-Rules
-  //
-  // ================================================================
-
-  // 注意：机场自定义 rules / rule-providers 默认不保留，由脚本整体覆盖
-  // （MERGE_AIRPORT_RULES=true 时合并，脚本同名 key 覆盖机场）。
-  var scriptRuleProviders = {
-
-    "AI":
-      createRuleProvider("ai.yaml"),
-
-    "YouTube":
-      createRuleProvider("youtube.yaml"),
-
-    "Google":
-      createRuleProvider("google.yaml"),
-
-    "GitHub":
-      createRuleProvider("github.yaml"),
-
-    "Netflix":
-      createRuleProvider("netflix.yaml"),
-
-    "Spotify":
-      createRuleProvider("spotify.yaml"),
-
-    "Steam":
-      createRuleProvider("steam.yaml"),
-
-    "Telegram":
-      createRuleProvider("telegram.yaml"),
-
-    "TikTok":
-      createRuleProvider("tiktok.yaml"),
-
-    "Apple":
-      createRuleProvider("apple.yaml"),
-
-    "Microsoft":
-      createRuleProvider("microsoft.yaml"),
-
-    "NetworkTest":
-      createRuleProvider("network-test.yaml")
-
-  };
-  config["rule-providers"] = MERGE_AIRPORT_RULES
-    ? Object.assign({}, airportRuleProviders, scriptRuleProviders)
-    : scriptRuleProviders;
+  // 规则全部内联（GEOSITE + 显式域名），不依赖外部规则仓库。
+  config["rule-providers"] = MERGE_AIRPORT_RULES ? airportRuleProviders : {};
 
   // ================================================================
   // 21. Region detection
@@ -1357,7 +1243,12 @@ function main(config) {
     // Network Test
     // --------------------------------------------------------------
 
-    "RULE-SET,NetworkTest,网络检测",
+    "DOMAIN,ipinfo.io,网络检测",
+    "DOMAIN,api.ipify.org,网络检测",
+    "DOMAIN,api64.ipify.org,网络检测",
+    "DOMAIN,ifconfig.me,网络检测",
+    "DOMAIN,icanhazip.com,网络检测",
+    "DOMAIN-SUFFIX,browserleaks.com,网络检测",
 
     // --------------------------------------------------------------
     // AI
@@ -1380,7 +1271,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,claude.ai,AI",
 
-    "RULE-SET,AI,AI",
+    "GEOSITE,category-ai-!cn,AI",
 
     // 固定出口域名（顶部配置区），精确 DOMAIN 须在 google.com 后缀前，
     // 放在 YouTube 段之前更保险（accounts/myaccount 不命中 AI/YouTube 规则）。
@@ -1405,7 +1296,7 @@ function main(config) {
     // ggpht 是 YouTube 头像/图片域名，走 YouTube 组保留（部分 Google 图片同域，可接受）。
     "DOMAIN-SUFFIX,ggpht.com,YouTube",
 
-    "RULE-SET,YouTube,YouTube",
+    "GEOSITE,youtube,YouTube",
 
     // --------------------------------------------------------------
     // Google
@@ -1419,7 +1310,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,googleusercontent.com,Google",
 
-    "RULE-SET,Google,Google",
+    "GEOSITE,google,Google",
 
     // --------------------------------------------------------------
     // GitHub
@@ -1431,7 +1322,8 @@ function main(config) {
 
     "DOMAIN-SUFFIX,githubassets.com,GitHub",
 
-    "RULE-SET,GitHub,GitHub",
+    "DOMAIN-SUFFIX,githubusercontent.com,GitHub",
+    "DOMAIN-SUFFIX,githubassets.com,GitHub",
 
     // --------------------------------------------------------------
     // Netflix
@@ -1445,7 +1337,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,nflxext.com,Netflix",
 
-    "RULE-SET,Netflix,Netflix",
+    "GEOSITE,netflix,Netflix",
 
     // --------------------------------------------------------------
     // Spotify
@@ -1457,7 +1349,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,spotifycdn.com,Spotify",
 
-    "RULE-SET,Spotify,Spotify",
+    "GEOSITE,spotify,Spotify",
 
     // --------------------------------------------------------------
     // Steam
@@ -1469,7 +1361,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,steamstatic.com,Steam",
 
-    "RULE-SET,Steam,Steam",
+    "GEOSITE,steam,Steam",
 
     // --------------------------------------------------------------
     // Telegram
@@ -1481,7 +1373,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,telegram.me,Telegram",
 
-    "RULE-SET,Telegram,Telegram",
+    "GEOSITE,telegram,Telegram",
 
     // --------------------------------------------------------------
     // TikTok
@@ -1493,7 +1385,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,tiktokv.com,TikTok",
 
-    "RULE-SET,TikTok,TikTok",
+    "GEOSITE,tiktok,TikTok",
 
     // --------------------------------------------------------------
     // Apple
@@ -1505,7 +1397,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,mzstatic.com,Apple",
 
-    "RULE-SET,Apple,Apple",
+    "GEOSITE,apple,Apple",
 
     // --------------------------------------------------------------
     // Microsoft
@@ -1519,7 +1411,7 @@ function main(config) {
 
     "DOMAIN-SUFFIX,live.com,Microsoft",
 
-    "RULE-SET,Microsoft,Microsoft",
+    "GEOSITE,microsoft,Microsoft",
 
     // --------------------------------------------------------------
     // Private

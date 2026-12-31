@@ -1,28 +1,19 @@
-# ============================================================
-# 阿尔忒弥斯实验室 · Clash 完美分流 3.0
-#
-# 面向 Clash Verge / Mihomo
-# 支持 Fake-IP、TUN、IPv6 防泄漏及多场景规则分流。
-#
-# 使用：
-# Clash Verge → 订阅 → 全局扩展覆写配置
-# 将本文件完整粘贴后保存即可。
-#
-# Rule Provider 每 24 小时自动更新。
-# ============================================================
+# Clash / Mihomo 覆写配置（YAML 版）
+# 适用：Clash Verge 等支持全局扩展覆写配置的客户端，完整粘贴后保存。
+# 与 Clash_mi.js 二选一：JS 版功能更全（smart/近区自动/动态地区组），
+# YAML 版为静态组，兼容普通 mihomo 内核。规则全部内联，不依赖外部规则仓库。
 
-
-# ============================================================
-# 核心网络设置
-# ============================================================
-
-# 关闭 IPv6，避免 IPv4 / IPv6 出口不一致
 ipv6: false
-
-
-# ============================================================
-# TUN
-# ============================================================
+mode: rule
+unified-delay: true
+tcp-concurrent: true
+log-level: error
+find-process-mode: strict
+geo-auto-update: true
+geo-update-interval: 24
+geox-url:
+  geoip: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geoip.dat"
+  geosite: "https://cdn.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@release/geosite.dat"
 
 tun:
   enable: true
@@ -34,109 +25,32 @@ tun:
     - any:53
     - tcp://any:53
 
-
-# ============================================================
-# DNS
-# ============================================================
-
 dns:
   enable: true
-
-  # DNS 服务监听
   listen: 0.0.0.0:1053
-
-  # 禁止返回 IPv6 DNS 记录
   ipv6: false
-
-  # Fake-IP
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
-
-  # Fake-IP 黑名单
   fake-ip-filter-mode: blacklist
   fake-ip-filter:
     - '*.lan'
-
-  # DNS 上游
-  nameserver:
-    - https://doh.pub/dns-query
-    - https://dns.alidns.com/dns-query
-
-  # 解析 DNS 服务器自身
+    - '*.local'
   default-nameserver:
     - 223.5.5.5
     - 223.6.6.6
-
-  # 代理节点域名解析
+  nameserver:
+    - https://dns.alidns.com/dns-query
   proxy-server-nameserver:
-    - https://doh.pub/dns-query
+    - https://dns.alidns.com/dns-query
+  direct-nameserver:
+    - https://dns.alidns.com/dns-query
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://dns.alidns.com/dns-query
+    "geosite:geolocation-!cn":
+      - https://cloudflare-dns.com/dns-query
+      - https://dns.google/dns-query
 
-
-# ============================================================
-# Rule Providers
-# ============================================================
-
-rule-providers:
-
-  ads:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ads.yaml"
-
-  ai:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/ai.yaml"
-
-  youtube:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/youtube.yaml"
-
-  crypto:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/crypto.yaml"
-
-  disney:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/disney.yaml"
-
-  apple:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/apple.yaml"
-
-  google:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/google.yaml"
-
-  software:
-    type: http
-    behavior: classical
-    format: yaml
-    interval: 86400
-    url: "https://cdn.jsdelivr.net/gh/n0de-sudo/Perfect-Rules@main/Clash/rules/software.yaml"
-
-
-# ============================================================
-# Proxy Groups
 # ============================================================
 
 proxy-groups:
@@ -280,7 +194,7 @@ proxy-groups:
     exclude-filter: "(?i)官网|流量|剩余|到期|过期|套餐|订阅|重置|traffic|expire|expired|subscription|reset|official|website"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
 
@@ -296,7 +210,7 @@ proxy-groups:
     exclude-type: "Direct"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
   - name: "🇯🇵 日本节点 [系统]"
@@ -307,7 +221,7 @@ proxy-groups:
     exclude-type: "Direct"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
   - name: "🇸🇬 新加坡节点 [系统]"
@@ -318,7 +232,7 @@ proxy-groups:
     exclude-type: "Direct"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
   - name: "🇺🇸 美国节点 [系统]"
@@ -329,7 +243,7 @@ proxy-groups:
     exclude-type: "Direct"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
   - name: "🇹🇼 台湾节点 [系统]"
@@ -340,7 +254,7 @@ proxy-groups:
     exclude-type: "Direct"
     url: "https://cp.cloudflare.com/generate_204"
     interval: 300
-    tolerance: 50
+    tolerance: 120
     lazy: true
 
 
@@ -363,13 +277,6 @@ proxy-groups:
     exclude-type: "Direct"
 
 
-  # ---------- 广告拦截 ----------
-
-  - name: "🛑 广告拦截 [系统]"
-    type: select
-    proxies:
-      - REJECT
-      - DIRECT
 
 
 # ============================================================
@@ -377,45 +284,37 @@ proxy-groups:
 # ============================================================
 
 rules:
+  # 自定义直连域名示例（按需取消注释改成自己的域名）：
+  # - "DOMAIN-SUFFIX,example.com,DIRECT"
 
-  # 软件进程优先
-  - "RULE-SET,software,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME-WILDCARD,*Discord*,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME-WILDCARD,*Steam*,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME-WILDCARD,*EpicGames*,🖥️ 软件分流 [自选]"
+  - "PROCESS-NAME-WILDCARD,*WhatsApp*,🖥️ 软件分流 [自选]"
 
-  # 私有地址 / 局域网
   - "GEOSITE,private,DIRECT"
   - "GEOIP,private,DIRECT,no-resolve"
 
-  # 广告
-  - "RULE-SET,ads,🛑 广告拦截 [系统]"
+  # 广告拦截
+  - "DOMAIN-SUFFIX,doubleclick.net,REJECT"
+  - "DOMAIN-SUFFIX,googlesyndication.com,REJECT"
+  - "DOMAIN-SUFFIX,googleadservices.com,REJECT"
+  - "DOMAIN,adservice.google.com,REJECT"
+  - "GEOSITE,category-ads-all,REJECT"
 
-  # AI
-  - "RULE-SET,ai,🤖 AI服务 [自选]"
-
-  # YouTube
-  - "RULE-SET,youtube,📺 油管专用 [自选]"
-
-  # 币圈
-  - "RULE-SET,crypto,💰 币圈专用 [自选]"
-
-  # 流媒体
-  - "RULE-SET,disney,🎬 流媒体 [自选]"
+  - "GEOSITE,category-ai-!cn,🤖 AI服务 [自选]"
+  - "DOMAIN-SUFFIX,youtube.com,📺 油管专用 [自选]"
+  - "DOMAIN-SUFFIX,googlevideo.com,📺 油管专用 [自选]"
+  - "GEOSITE,youtube,📺 油管专用 [自选]"
+  - "GEOSITE,category-cryptocurrency,💰 币圈专用 [自选]"
+  - "GEOSITE,disney,🎬 流媒体 [自选]"
   - "GEOSITE,netflix,🎬 流媒体 [自选]"
-
-  # Apple
-  - "RULE-SET,apple,🍎 苹果服务 [自选]"
-
-  # Google
-  - "RULE-SET,google,🔍 谷歌服务 [自选]"
-
-  # Telegram
+  - "GEOSITE,apple,🍎 苹果服务 [自选]"
+  - "DOMAIN-SUFFIX,google.com,🔍 谷歌服务 [自选]"
+  - "GEOSITE,google,🔍 谷歌服务 [自选]"
   - "GEOSITE,telegram,💬 电报专用 [自选]"
-
-  # Microsoft
   - "GEOSITE,microsoft,Ⓜ️ 微软服务 [自选]"
 
-  # 中国大陆
-  - "GEOSITE,CN,DIRECT"
-  - "GEOIP,CN,DIRECT,no-resolve"
-
-  # 其他流量
+  - "GEOSITE,cn,DIRECT"
+  - "GEOIP,cn,DIRECT,no-resolve"
   - "MATCH,🚀 默认代理 [自选]"
